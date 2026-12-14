@@ -1,0 +1,318 @@
+import { useNavigate } from 'react-router-dom';
+import { ArrowUpRight, Cloud, Compass, Wind, X } from 'lucide-react';
+import { useI18n } from '../../contexts/I18nContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import type { EcmwfPayload, StationLatestRecord } from '../../types/r2';
+import { getAqiBand, MODEL_DISPLAY_INFO, REGION_META } from '../../utils/aqi';
+import { AqiBadge } from '../ui/AqiBadge';
+
+export interface InspectedLocation {
+  kind: 'grid' | 'station';
+  lat: number;
+  lon: number;
+  row?: number;
+  col?: number;
+  cellValues?: Record<string, number | null>;
+  station?: StationLatestRecord;
+}
+
+interface InspectorPanelProps {
+  target: InspectedLocation | null;
+  ecmwf: EcmwfPayload | null;
+  onClose: () => void;
+}
+
+function sampleNearestEcmwf(
+  ecmwf: EcmwfPayload | null,
+  lat: number,
+  lon: number
+): { windSpeed?: number; windDir?: number; blh?: number; cloud?: number } | null {
+  if (!ecmwf || !ecmwf.latitudes?.length || !ecmwf.longitudes?.length) return null;
+  let bestLatIdx = 0;
+  let bestLatDist = Infinity;
+  ecmwf.latitudes.forEach((v, i) => {
+    const d = Math.abs(v - lat);
+    if (d < bestLatDist) {
+      bestLatDist = d;
+      bestLatIdx = i;
+    }
+  });
+  let bestLonIdx = 0;
+  let bestLonDist = Infinity;
+  ecmwf.longitudes.forEach((v, i) => {
+    const d = Math.abs(v - lon);
+    if (d < bestLonDist) {
+      bestLonDist = d;
+      bestLonIdx = i;
+    }
+  });
+
+  const tIdx = Math.max(0, (ecmwf.times_utc?.length ?? 1) - 1);
+  const pick = (key: string) => ecmwf.variables?.[key]?.[tIdx]?.[bestLatIdx]?.[bestLonIdx];
+  return {
+    windSpeed: pick('wind_speed_10m'),
+    windDir: pick('wind_direction_10m'),
+    blh: pick('boundary_layer_height'),
+    cloud: pick('cloud_cover'),
+  };
+}
+
+export function InspectorPanel({ target, ecmwf, onClose }: InspectorPanelProps) {
+  const { locale, t, formatBangkokTime } = useI18n();
+  const { researcherMode } = useTheme();
+  const navigate = useNavigate();
+
+  if (!target) return null;
+
+  const isStation = target.kind === 'station' && target.station;
+  const st = target.station;
+
+  const predP50 = isStation
+    ? st?.predicted?.ensemble?.p50 ?? null
+    : target.cellValues?.ensemble_p50 ?? null;
+  const predP10 = isStation
+    ? st?.predicted?.ensemble?.p10 ?? null
+    : target.cellValues?.ensemble_p10 ?? null;
+  const predP90 = isStation
+    ? st?.predicted?.ensemble?.p90 ?? null
+    : target.cellValues?.ensemble_p90 ?? null;
+  const obsPm25 = isStation ? st?.observed?.pm25 ?? null : null;
+
+  const headlineVal = obsPm25 ?? predP50;
+  const band = getAqiBand(headlineVal);
+  const weather = sampleNearestEcmwf(ecmwf, target.lat, target.lon);
+
+  const modelRows = [
+    { key: 'ir_pinball', val: isStation ? st?.predicted?.models?.ir_pinball?.p50 : target.cellValues?.ir_pinball_p50 },
+    { key: 'ir_hybrid', val: isStation ? st?.predicted?.models?.ir_hybrid?.p50 : target.cellValues?.ir_hybrid_p50 },
+    { key: 'temporal_ir_net', val: isStation ? st?.predicted?.models?.temporal_ir_net?.p50 : target.cellValues?.temporal_ir_net_p50 },
+    { key: 'st_sat_gnn', val: isStation ? st?.predicted?.models?.st_sat_gnn?.p50 : target.cellValues?.st_sat_gnn_p50 },
+  ].filter((m) => m.val != null && Number.isFinite(m.val));
+
+  const maxModelVal = Math.max(40, ...modelRows.map((m) => m.val ?? 0), predP50 ?? 0);
+
+  return (
+    <aside
+      className="fixed md:absolute z-30 bottom-16 md:bottom-auto md:top-3 md:right-3 inset-x-0 md:inset-x-auto md:w-[360px] max-h-[62dvh] md:max-h-[calc(100%-24px)] bg-[var(--bg-surface)] border-t md:border border-[var(--border-hairline)] rounded-t-2xl md:rounded-xl shadow-lg flex flex-col overflow-hidden"
+      aria-label="Location inspector"
+    >
+      {/* Mobile drag handle */}
+      <div className="md:hidden flex justify-center pt-2 pb-0.5">
+        <span className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
+      </div>
+
+      {/* Header */}
+      <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            {isStation ? t.map.inspector.titleStation : t.map.inspector.titleGrid}
+          </div>
+          <h3 className="text-base font-semibold text-[var(--text-primary)] truncate mt-0.5">
+            {isStation
+              ? locale === 'th'
+                ? st?.name_th
+                : st?.name_en
+              : `${target.lat.toFixed(3)}°N, ${target.lon.toFixed(3)}°E`}
+          </h3>
+          <div className="text-xs text-[var(--text-secondary)] truncate">
+            {isStation
+              ? `${locale === 'th' ? st?.area_th : st?.area_en} · ${
+                  locale === 'th' ? REGION_META[st!.region].nameTh : REGION_META[st!.region].nameEn
+                }`
+              : target.row != null && target.col != null
+                ? `${t.map.inspector.gridCellLabel} (${target.row}, ${target.col})`
+                : ''}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t.map.inspector.close}
+          className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Scrollable Body */}
+      <div className="p-4 overflow-y-auto space-y-4">
+        {/* Primary Value Card (Plain Language) */}
+        {isStation ? (
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {t.map.inspector.observedLabel}
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className="text-2xl font-bold font-mono-num">
+                  {obsPm25 != null ? obsPm25.toFixed(1) : '—'}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">µg/m³</span>
+              </div>
+              {st?.observed?.timestamp_utc && (
+                <div className="text-[11px] text-[var(--text-muted)] mt-1 font-mono-num">
+                  {formatBangkokTime(st.observed.timestamp_utc, false)} ICT
+                </div>
+              )}
+            </div>
+
+            <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {t.map.inspector.predictedLabel}
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className="text-2xl font-bold font-mono-num text-[var(--accent)]">
+                  {predP50 != null ? predP50.toFixed(1) : '—'}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">µg/m³</span>
+              </div>
+              {predP10 != null && predP90 != null && (
+                <div className="text-[11px] text-[var(--text-muted)] mt-1 font-mono-num">
+                  {predP10.toFixed(0)}–{predP90.toFixed(0)} µg/m³
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="p-3.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
+            <div className="text-xs text-[var(--text-secondary)]">{t.map.inspector.predictedLabel}</div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-3xl font-bold font-mono-num">
+                  {predP50 != null ? predP50.toFixed(1) : '—'}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">µg/m³</span>
+              </div>
+              {predP50 != null && <AqiBadge pm25={predP50} />}
+            </div>
+            {predP10 != null && predP90 != null && (
+              <div className="mt-2 text-xs text-[var(--text-secondary)]">
+                {t.map.inspector.rangeLabel}:{' '}
+                <span className="font-mono-num font-medium text-[var(--text-primary)]">
+                  {predP10.toFixed(1)} – {predP90.toFixed(1)} µg/m³
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Health Advice */}
+        {headlineVal != null && (
+          <div className="flex items-start justify-between gap-2.5 text-xs leading-relaxed text-[var(--text-secondary)] border-l-2 pl-3 py-0.5"
+               style={{ borderColor: band.dotColor }}>
+            <div>
+              {isStation && <div className="mb-1"><AqiBadge pm25={headlineVal} compact /></div>}
+              <span>{locale === 'th' ? band.adviceTh : band.adviceEn}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Quick Weather Context */}
+        {weather && (
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
+              <Wind className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+              <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.windLabel}</div>
+              <div className="text-xs font-mono-num font-semibold mt-0.5">
+                {weather.windSpeed != null ? `${weather.windSpeed.toFixed(1)} m/s` : '—'}
+              </div>
+            </div>
+            <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
+              <Compass className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+              <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.blhLabel}</div>
+              <div className="text-xs font-mono-num font-semibold mt-0.5">
+                {weather.blh != null ? `${Math.round(weather.blh)} m` : '—'}
+              </div>
+            </div>
+            <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
+              <Cloud className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+              <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.cloudLabel}</div>
+              <div className="text-xs font-mono-num font-semibold mt-0.5">
+                {weather.cloud != null ? `${Math.round(weather.cloud)}%` : '—'}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Action link for stations */}
+        {isStation && st && (
+          <button
+            type="button"
+            onClick={() => navigate(`/validation?station=${encodeURIComponent(st.station_id)}`)}
+            className="w-full h-10 px-3 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] text-xs font-medium flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <span>{t.map.inspector.view7dChart}</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        {/* Researcher Section: 4-Model Breakdown & Satellite IR */}
+        {(researcherMode || modelRows.length > 0) && (
+          <div className="pt-2 border-t border-[var(--border-hairline)] space-y-3">
+            {modelRows.length > 0 && (
+              <div>
+                <div className="text-xs font-semibold text-[var(--text-primary)] mb-2">
+                  {t.map.inspector.modelComparison}
+                </div>
+                <div className="space-y-2">
+                  {modelRows.map((m) => {
+                    const pct = Math.min(100, ((m.val ?? 0) / maxModelVal) * 100);
+                    const info = MODEL_DISPLAY_INFO[m.key];
+                    return (
+                      <div key={m.key} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="text-[var(--text-secondary)]">
+                            {info ? (locale === 'th' ? info.labelTh : info.labelEn) : m.key}
+                          </span>
+                          <span className="font-mono-num font-medium">
+                            {m.val?.toFixed(1)} µg/m³
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-[var(--accent)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {researcherMode && target.cellValues && target.cellValues.bt_b13 != null && (
+              <div className="pt-2 border-t border-[var(--border-hairline)]">
+                <div className="text-xs font-semibold text-[var(--text-primary)] mb-2">
+                  {t.map.inspector.satellitePhysics}
+                </div>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-muted)]">BT13 (10.4µm)</span>
+                    <span className="font-mono-num">{target.cellValues.bt_b13?.toFixed(1)} K</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-muted)]">BTD 15−13</span>
+                    <span className="font-mono-num">{target.cellValues.btd_15_13?.toFixed(2)} K</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-muted)]">BTD 13−07</span>
+                    <span className="font-mono-num">{target.cellValues.btd_13_07?.toFixed(2)} K</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-muted)]">Cloud Flag</span>
+                    <span className="font-mono-num">
+                      {(target.cellValues.cloud_occluded_flag ?? 0) >= 0.5
+                        ? t.map.inspector.cloudFlagYes
+                        : t.map.inspector.cloudFlagNo}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
