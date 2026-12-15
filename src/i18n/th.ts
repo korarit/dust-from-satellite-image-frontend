@@ -13,9 +13,6 @@ export const th = {
     language: 'EN',
     lightMode: 'โหมดสว่าง',
     darkMode: 'โหมดมืด',
-    advancedOn: 'มุมมองนักวิจัย: เปิด',
-    advancedOff: 'มุมมองนักวิจัย: ปิด',
-    advancedShort: 'โหมดนักวิจัย',
     refresh: 'อัปเดตข้อมูล',
     updatedAt: 'อัปเดตล่าสุด',
     dayMode: 'กลางวัน',
@@ -74,7 +71,7 @@ export const th = {
     gridReady: 'แตะจุดใดก็ได้บนแผนที่เพื่ออ่านค่า 2 กม.',
     layers: {
       basicTitle: 'ค่าฝุ่น PM2.5',
-      advancedTitle: 'มุมมองนักวิจัย (โมเดลเดี่ยว & ดาวเทียม IR)',
+      advancedTitle: 'โมเดลเดี่ยว & ดาวเทียม IR',
       ensemble_p50: {
         label: 'ค่าฝุ่น PM2.5 รวม 4 โมเดล',
         desc: 'ค่าประมาณการหลักที่แม่นยำและเสถียรที่สุด',

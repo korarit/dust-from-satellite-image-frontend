@@ -21,7 +21,7 @@ export function ValidationPage() {
     reloadAll,
   } = useData();
   const { locale, t, formatBangkokTime } = useI18n();
-  const { theme, researcherMode } = useTheme();
+  const { theme } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [regionFilter, setRegionFilter] = useState<'all' | RegionKey>('all');
@@ -141,7 +141,7 @@ export function ValidationPage() {
       },
     ];
 
-    if (researcherMode && predRec?.models) {
+    if (predRec?.models) {
       const subColors: Record<string, string> = {
         ir_pinball: '#8B5CF6',
         ir_hybrid: '#10B981',
@@ -196,7 +196,7 @@ export function ValidationPage() {
       },
       series,
     };
-  }, [selectedStationId, stationsHistory7d, theme, locale, researcherMode]);
+  }, [selectedStationId, stationsHistory7d, theme, locale]);
 
   // Scatter Option (Latest Hour Observed vs Predicted)
   const scatterOption = useMemo<echarts.EChartsOption>(() => {

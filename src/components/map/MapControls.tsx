@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Layers, Pause, Play } from 'lucide-react';
 import { useI18n } from '../../contexts/I18nContext';
-import { useTheme } from '../../contexts/ThemeContext';
 import type { HistoryGridEntry } from '../../types/r2';
 import type { MapLayerId } from '../../utils/gridRenderer';
 
@@ -54,7 +53,6 @@ export function MapControls({
   isHistoryFallbackToEnsemble,
 }: MapControlsProps) {
   const { t, formatBangkokTime } = useI18n();
-  const { researcherMode } = useTheme();
   const [panelOpen, setPanelOpen] = useState(false);
 
   const layerLabel = t.map.layers[activeLayer]?.label ?? activeLayer;
@@ -184,41 +182,39 @@ export function MapControls({
               })}
             </div>
 
-            {/* Researcher Mode Layers */}
-            {researcherMode && (
-              <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  {t.map.layers.advancedTitle}
-                </div>
-                <div className="space-y-1">
-                  {[...MODEL_LAYERS, ...SAT_LAYERS].map((id) => {
-                    const selected = activeLayer === id;
-                    const meta = t.map.layers[id];
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        disabled={!gridReady}
-                        onClick={() => {
-                          onSelectLayer(id);
-                          setPanelOpen(false);
-                        }}
-                        className={`w-full text-left px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-45 ${
-                          selected
-                            ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                            : 'border-transparent hover:bg-[var(--bg-subtle)]'
-                        }`}
-                      >
-                        <div className="text-xs font-medium text-[var(--text-primary)]">
-                          {meta.label}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-secondary)]">{meta.desc}</div>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Individual Models & Satellite IR Layers */}
+            <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {t.map.layers.advancedTitle}
               </div>
-            )}
+              <div className="space-y-1">
+                {[...MODEL_LAYERS, ...SAT_LAYERS].map((id) => {
+                  const selected = activeLayer === id;
+                  const meta = t.map.layers[id];
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      disabled={!gridReady}
+                      onClick={() => {
+                        onSelectLayer(id);
+                        setPanelOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg border transition-colors cursor-pointer disabled:opacity-45 ${
+                        selected
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-transparent hover:bg-[var(--bg-subtle)]'
+                      }`}
+                    >
+                      <div className="text-xs font-medium text-[var(--text-primary)]">
+                        {meta.label}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">{meta.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             {gridLoading && (
               <div className="text-[11px] text-[var(--text-muted)] pt-1">{t.map.loadingGrid}</div>

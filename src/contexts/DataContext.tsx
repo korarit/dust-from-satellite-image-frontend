@@ -2,7 +2,6 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type {
   AdminSummaryPayload,
   DecodedGridPack,
-  EcmwfPayload,
   GridSpec,
   ManifestPayload,
   ModelsRegistryPayload,
@@ -18,7 +17,6 @@ interface DataContextValue {
   adminSummary: AdminSummaryPayload | null;
   stationsLatest: StationsLatestPayload | null;
   stationsHistory7d: StationsHistory7dPayload | null;
-  ecmwf: EcmwfPayload | null;
   latestGridPack: DecodedGridPack | null;
   gridPackLoading: boolean;
   gridPackError: string | null;
@@ -38,7 +36,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [adminSummary, setAdminSummary] = useState<AdminSummaryPayload | null>(null);
   const [stationsLatest, setStationsLatest] = useState<StationsLatestPayload | null>(null);
   const [stationsHistory7d, setStationsHistory7d] = useState<StationsHistory7dPayload | null>(null);
-  const [ecmwf, setEcmwf] = useState<EcmwfPayload | null>(null);
   const [latestGridPack, setLatestGridPack] = useState<DecodedGridPack | null>(null);
   const [gridPackLoading, setGridPackLoading] = useState(false);
   const [gridPackError, setGridPackError] = useState<string | null>(null);
@@ -56,7 +53,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setAdminSummary(bundle.adminSummary);
       setStationsLatest(bundle.stationsLatest);
       setStationsHistory7d(bundle.stationsHistory7d);
-      setEcmwf(bundle.ecmwf);
       setLatestGridPack(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch R2 manifest');
@@ -123,7 +119,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         adminSummary,
         stationsLatest,
         stationsHistory7d,
-        ecmwf,
         latestGridPack,
         gridPackLoading,
         gridPackError,

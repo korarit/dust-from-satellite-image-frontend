@@ -1,8 +1,12 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Cloud, Compass, Wind, X } from 'lucide-react';
 import { useI18n } from '../../contexts/I18nContext';
-import { useTheme } from '../../contexts/ThemeContext';
-import type { EcmwfPayload, StationLatestRecord } from '../../types/r2';
+import {
+  fetchOpenMeteoWeather,
+  type OpenMeteoWeatherSnapshot,
+} from '../../services/openMeteoClient';
+import type { StationLatestRecord } from '../../types/r2';
 import { getAqiBand, MODEL_DISPLAY_INFO, REGION_META } from '../../utils/aqi';
 import { AqiBadge } from '../ui/AqiBadge';
 
@@ -18,49 +22,44 @@ export interface InspectedLocation {
 
 interface InspectorPanelProps {
   target: InspectedLocation | null;
-  ecmwf: EcmwfPayload | null;
+  activeTsUtc?: string | null;
   onClose: () => void;
 }
 
-function sampleNearestEcmwf(
-  ecmwf: EcmwfPayload | null,
-  lat: number,
-  lon: number
-): { windSpeed?: number; windDir?: number; blh?: number; cloud?: number } | null {
-  if (!ecmwf || !ecmwf.latitudes?.length || !ecmwf.longitudes?.length) return null;
-  let bestLatIdx = 0;
-  let bestLatDist = Infinity;
-  ecmwf.latitudes.forEach((v, i) => {
-    const d = Math.abs(v - lat);
-    if (d < bestLatDist) {
-      bestLatDist = d;
-      bestLatIdx = i;
-    }
-  });
-  let bestLonIdx = 0;
-  let bestLonDist = Infinity;
-  ecmwf.longitudes.forEach((v, i) => {
-    const d = Math.abs(v - lon);
-    if (d < bestLonDist) {
-      bestLonDist = d;
-      bestLonIdx = i;
-    }
-  });
-
-  const tIdx = Math.max(0, (ecmwf.times_utc?.length ?? 1) - 1);
-  const pick = (key: string) => ecmwf.variables?.[key]?.[tIdx]?.[bestLatIdx]?.[bestLonIdx];
-  return {
-    windSpeed: pick('wind_speed_10m'),
-    windDir: pick('wind_direction_10m'),
-    blh: pick('boundary_layer_height'),
-    cloud: pick('cloud_cover'),
-  };
-}
-
-export function InspectorPanel({ target, ecmwf, onClose }: InspectorPanelProps) {
+export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelProps) {
   const { locale, t, formatBangkokTime } = useI18n();
-  const { researcherMode } = useTheme();
   const navigate = useNavigate();
+  const [weather, setWeather] = useState<OpenMeteoWeatherSnapshot | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+
+  const targetLat = target?.lat;
+  const targetLon = target?.lon;
+
+  useEffect(() => {
+    if (targetLat == null || targetLon == null) {
+      setWeather(null);
+      setWeatherLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setWeather(null);
+    setWeatherLoading(true);
+    fetchOpenMeteoWeather(targetLat, targetLon, activeTsUtc)
+      .then((snap) => {
+        if (!cancelled) setWeather(snap);
+      })
+      .catch(() => {
+        if (!cancelled) setWeather(null);
+      })
+      .finally(() => {
+        if (!cancelled) setWeatherLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [targetLat, targetLon, activeTsUtc]);
 
   if (!target) return null;
 
@@ -80,7 +79,6 @@ export function InspectorPanel({ target, ecmwf, onClose }: InspectorPanelProps) 
 
   const headlineVal = obsPm25 ?? predP50;
   const band = getAqiBand(headlineVal);
-  const weather = sampleNearestEcmwf(ecmwf, target.lat, target.lon);
 
   const modelRows = [
     { key: 'ir_pinball', val: isStation ? st?.predicted?.models?.ir_pinball?.p50 : target.cellValues?.ir_pinball_p50 },
@@ -207,32 +205,37 @@ export function InspectorPanel({ target, ecmwf, onClose }: InspectorPanelProps) 
           </div>
         )}
 
-        {/* Quick Weather Context */}
-        {weather && (
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
-              <Wind className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
-              <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.windLabel}</div>
-              <div className="text-xs font-mono-num font-semibold mt-0.5">
-                {weather.windSpeed != null ? `${weather.windSpeed.toFixed(1)} m/s` : '—'}
-              </div>
-            </div>
-            <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
-              <Compass className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
-              <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.blhLabel}</div>
-              <div className="text-xs font-mono-num font-semibold mt-0.5">
-                {weather.blh != null ? `${Math.round(weather.blh)} m` : '—'}
-              </div>
-            </div>
-            <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
-              <Cloud className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
-              <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.cloudLabel}</div>
-              <div className="text-xs font-mono-num font-semibold mt-0.5">
-                {weather.cloud != null ? `${Math.round(weather.cloud)}%` : '—'}
-              </div>
+        {/* Quick Weather Context (Open-Meteo ECMWF IFS) */}
+        <div className="grid grid-cols-3 gap-2 pt-1">
+          <div
+            className="p-2 rounded-lg border border-[var(--border-hairline)] text-center"
+            title={weather?.windDir != null ? `${Math.round(weather.windDir)}°` : undefined}
+          >
+            <Wind className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+            <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.windLabel}</div>
+            <div className="text-xs font-mono-num font-semibold mt-0.5">
+              {weather?.windSpeed != null
+                ? `${weather.windSpeed.toFixed(1)} m/s`
+                : weatherLoading
+                  ? '…'
+                  : '—'}
             </div>
           </div>
-        )}
+          <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
+            <Compass className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+            <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.blhLabel}</div>
+            <div className="text-xs font-mono-num font-semibold mt-0.5">
+              {weather?.blh != null ? `${Math.round(weather.blh)} m` : weatherLoading ? '…' : '—'}
+            </div>
+          </div>
+          <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
+            <Cloud className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
+            <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.cloudLabel}</div>
+            <div className="text-xs font-mono-num font-semibold mt-0.5">
+              {weather?.cloud != null ? `${Math.round(weather.cloud)}%` : weatherLoading ? '…' : '—'}
+            </div>
+          </div>
+        </div>
 
         {/* Action link for stations */}
         {isStation && st && (
@@ -246,8 +249,8 @@ export function InspectorPanel({ target, ecmwf, onClose }: InspectorPanelProps) 
           </button>
         )}
 
-        {/* Researcher Section: 4-Model Breakdown & Satellite IR */}
-        {(researcherMode || modelRows.length > 0) && (
+        {/* 4-Model Breakdown & Satellite IR */}
+        {(modelRows.length > 0 || (target.cellValues && target.cellValues.bt_b13 != null)) && (
           <div className="pt-2 border-t border-[var(--border-hairline)] space-y-3">
             {modelRows.length > 0 && (
               <div>
@@ -281,7 +284,7 @@ export function InspectorPanel({ target, ecmwf, onClose }: InspectorPanelProps) 
               </div>
             )}
 
-            {researcherMode && target.cellValues && target.cellValues.bt_b13 != null && (
+            {target.cellValues && target.cellValues.bt_b13 != null && (
               <div className="pt-2 border-t border-[var(--border-hairline)]">
                 <div className="text-xs font-semibold text-[var(--text-primary)] mb-2">
                   {t.map.inspector.satellitePhysics}

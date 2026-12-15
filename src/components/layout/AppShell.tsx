@@ -4,7 +4,6 @@ import {
   Activity,
   BookOpen,
   Compass,
-  FlaskConical,
   Map as MapIcon,
   Moon,
   RefreshCw,
@@ -16,10 +15,10 @@ import { useData } from '../../contexts/DataContext';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { locale, toggleLocale, t, formatBangkokTime } = useI18n();
-  const { theme, toggleTheme, researcherMode, toggleResearcherMode } = useTheme();
+  const { theme, toggleTheme } = useTheme();
   const { manifest, loading, reloadAll } = useData();
   const location = useLocation();
-  const isMapRoute = location.pathname === '/map';
+  const isMapRoute = location.pathname === '/map' || location.pathname.startsWith('/map/');
 
   const isNight = (manifest?.cqr_calibration?.regime || manifest?.regime_used || '').includes(
     'night'
@@ -33,7 +32,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div
+      className={
+        isMapRoute
+          ? 'h-dvh overflow-hidden flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)]'
+          : 'min-h-dvh flex flex-col bg-[var(--bg-page)] text-[var(--text-primary)]'
+      }
+    >
       {/* Top Header */}
       <header className="sticky top-0 z-40 h-14 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
         <div className="h-full max-w-[1440px] mx-auto px-3 sm:px-5 flex items-center justify-between gap-2">
@@ -100,21 +105,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
-            {/* Researcher / Advanced mode toggle */}
-            <button
-              type="button"
-              onClick={toggleResearcherMode}
-              title={researcherMode ? t.controls.advancedOn : t.controls.advancedOff}
-              className={`h-9 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
-                researcherMode
-                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <FlaskConical className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{t.controls.advancedShort}</span>
-            </button>
-
             {/* Refresh */}
             <button
               type="button"
@@ -155,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         className={
           isMapRoute
-            ? 'flex-1 relative h-[calc(100dvh-56px-64px)] md:h-[calc(100dvh-56px)] overflow-hidden'
+            ? 'flex-1 min-h-0 relative h-[calc(100dvh-56px-64px)] md:h-[calc(100dvh-56px)] overflow-hidden'
             : 'flex-1 pb-20 md:pb-12'
         }
       >

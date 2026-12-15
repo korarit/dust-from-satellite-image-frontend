@@ -13,9 +13,6 @@ export const en = {
     language: 'ไทย',
     lightMode: 'Light mode',
     darkMode: 'Dark mode',
-    advancedOn: 'Researcher view: ON',
-    advancedOff: 'Researcher view: OFF',
-    advancedShort: 'Researcher Mode',
     refresh: 'Refresh',
     updatedAt: 'Updated',
     dayMode: 'Day',
@@ -74,7 +71,7 @@ export const en = {
     gridReady: 'Tap anywhere in Thailand to inspect 2 km values',
     layers: {
       basicTitle: 'PM2.5 Estimate',
-      advancedTitle: 'Researcher Layers (Individual Models & Satellite IR)',
+      advancedTitle: 'Individual Models & Satellite IR',
       ensemble_p50: {
         label: 'Ensemble PM2.5 (4-Model Consensus)',
         desc: 'Primary median estimate across all active models',

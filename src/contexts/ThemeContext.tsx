@@ -6,9 +6,6 @@ interface ThemeContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
   setTheme: (t: ThemeMode) => void;
-  researcherMode: boolean;
-  setResearcherMode: (v: boolean) => void;
-  toggleResearcherMode: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -18,10 +15,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const saved = localStorage.getItem('dust-th-theme');
     if (saved === 'light' || saved === 'dark') return saved;
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  });
-
-  const [researcherMode, setResearcherModeState] = useState<boolean>(() => {
-    return localStorage.getItem('dust-th-researcher') === '1';
   });
 
   useEffect(() => {
@@ -37,21 +30,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setTheme = (t: ThemeMode) => setThemeState(t);
   const toggleTheme = () => setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
 
-  const setResearcherMode = (v: boolean) => {
-    setResearcherModeState(v);
-    localStorage.setItem('dust-th-researcher', v ? '1' : '0');
-  };
-  const toggleResearcherMode = () => setResearcherMode(!researcherMode);
-
   return (
     <ThemeContext.Provider
       value={{
         theme,
         toggleTheme,
         setTheme,
-        researcherMode,
-        setResearcherMode,
-        toggleResearcherMode,
       }}
     >
       {children}

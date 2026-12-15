@@ -1,7 +1,6 @@
 import type {
   AdminSummaryPayload,
   DecodedGridPack,
-  EcmwfPayload,
   GridChannelSpec,
   GridSpec,
   ManifestPayload,
@@ -127,14 +126,13 @@ export async function fetchCoreBundle() {
   const manifest = await fetchJsonArtifact<ManifestPayload>('v1/latest/manifest.json');
   const firstChannelBytes = manifest.grid_pack_channels?.[0]?.byte_length;
 
-  const [rawGridSpec, modelsRegistry, adminSummary, stationsLatest, stationsHistory7d, ecmwf] =
+  const [rawGridSpec, modelsRegistry, adminSummary, stationsLatest, stationsHistory7d] =
     await Promise.all([
       fetchJsonArtifact<GridSpec>(manifest.paths.meta_grid_spec).catch(() => CANONICAL_THAILAND_GRID_SPEC),
       fetchJsonArtifact<ModelsRegistryPayload>(manifest.paths.meta_models_registry).catch(() => null),
       fetchJsonArtifact<AdminSummaryPayload>(manifest.paths.latest_admin_summary).catch(() => null),
       fetchJsonArtifact<StationsLatestPayload>(manifest.paths.stations_latest).catch(() => null),
       fetchJsonArtifact<StationsHistory7dPayload>(manifest.paths.stations_history_7d).catch(() => null),
-      fetchJsonArtifact<EcmwfPayload>(manifest.paths.latest_ecmwf).catch(() => null),
     ]);
 
   // Normalize station observation timestamps cleanly
@@ -158,6 +156,5 @@ export async function fetchCoreBundle() {
     adminSummary,
     stationsLatest,
     stationsHistory7d,
-    ecmwf,
   };
 }

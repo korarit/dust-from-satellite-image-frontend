@@ -9,7 +9,6 @@ import { getAqiBand } from '../utils/aqi';
 import {
   buildMercatorProjectionLUT,
   latLonToGridRC,
-  type MercatorProjectionLUT,
 } from '../utils/geo';
 import {
   renderLayerToDataUrl,
@@ -55,7 +54,6 @@ export function LiveMapPage() {
     manifest,
     gridSpec,
     stationsLatest,
-    ecmwf,
     latestGridPack,
     gridPackLoading,
     ensureLatestGridPack,
@@ -69,7 +67,6 @@ export function LiveMapPage() {
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const lutRef = useRef<MercatorProjectionLUT | null>(null);
   const activePackRef = useRef<DecodedGridPack | null>(null);
   const stationsRef = useRef<StationLatestRecord[]>([]);
 
@@ -108,13 +105,12 @@ export function LiveMapPage() {
   }, [manifest, latestGridPack, ensureLatestGridPack]);
 
   // Precompute Mercator LUT once when GridSpec resolves
-  useEffect(() => {
-    if (gridSpec) {
-      lutRef.current = buildMercatorProjectionLUT(gridSpec, 512);
-    }
-  }, [gridSpec]);
+  const lut = useMemo(
+    () => (gridSpec ? buildMercatorProjectionLUT(gridSpec, 512) : null),
+    [gridSpec]
+  );
 
-  // Initialize MapLibre once
+  // Initialize MapLibre once on the permanently mounted map container
   useEffect(() => {
     const el = mapContainerRef.current;
     if (!el || mapRef.current) return;
@@ -131,12 +127,29 @@ export function LiveMapPage() {
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 
-    map.on('load', () => {
+    const markReady = () => {
       setMapReady(true);
+    };
+    map.on('style.load', markReady);
+    map.on('load', markReady);
+    map.on('error', (ev) => {
+      console.warn('MapLibre resource error:', ev?.error ?? ev);
     });
+    if (map.isStyleLoaded()) {
+      markReady();
+    }
+
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.resize();
+          })
+        : null;
+    ro?.observe(el);
 
     mapRef.current = map;
     return () => {
+      ro?.disconnect();
       map.remove();
       mapRef.current = null;
       setMapReady(false);
@@ -301,12 +314,14 @@ export function LiveMapPage() {
       effectivePack?.channels.some((c) => c.name === 'ensemble_p10'));
   const renderLayerId: MapLayerId = hasChannel ? activeLayer : 'ensemble_p50';
   const isHistoryFallbackToEnsemble = !isLatestIdx && !hasChannel && activeLayer !== 'ensemble_p50';
+  const activeTsUtc = isLatestIdx
+    ? manifest?.grid_ts_utc ?? null
+    : historyEntries[effectiveHistoryIdx]?.ts_utc ?? manifest?.grid_ts_utc ?? null;
 
   // Render active decoded channel onto MapLibre ImageSource
   useEffect(() => {
     activePackRef.current = effectivePack;
     const map = mapRef.current;
-    const lut = lutRef.current;
     if (!map || !mapReady || !effectivePack || !lut) return;
 
     const src = map.getSource('pm25-overlay') as maplibregl.ImageSource | undefined;
@@ -315,7 +330,7 @@ export function LiveMapPage() {
     if (dataUrl) {
       src.updateImage({ url: dataUrl, coordinates: lut.coordinates });
     }
-  }, [mapReady, effectivePack, renderLayerId]);
+  }, [mapReady, effectivePack, renderLayerId, lut]);
 
   // Click handler: station dot OR 2km Thailand grid cell
   useEffect(() => {
@@ -371,64 +386,68 @@ export function LiveMapPage() {
     };
   }, [mapReady, gridSpec]);
 
-  if (loading && !manifest) {
-    return (
-      <div className="h-full flex items-center justify-center text-sm text-[var(--text-secondary)]">
-        {t.controls.loading}
-      </div>
-    );
-  }
-
-  if (error && !manifest) {
-    return (
-      <div className="h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <div className="text-sm font-medium">{t.controls.errorTitle}</div>
-        <div className="text-xs text-[var(--text-muted)] font-mono-num">{error}</div>
-        <button
-          type="button"
-          onClick={reloadAll}
-          className="px-4 py-2 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] text-xs font-medium cursor-pointer"
-        >
-          {t.controls.retry}
-        </button>
-      </div>
-    );
-  }
-
   return (
-    <div className="relative w-full h-full">
+    <div className="absolute inset-0">
       <div ref={mapContainerRef} className="w-full h-full" />
 
-      <MapControls
-        basemap={basemap}
-        onSelectBasemap={setBasemap}
-        activeLayer={activeLayer}
-        onSelectLayer={setActiveLayer}
-        showStations={showStations}
-        onToggleStations={() => setShowStations((s) => !s)}
-        opacity={opacity}
-        onChangeOpacity={setOpacity}
-        gridReady={Boolean(latestGridPack)}
-        gridLoading={gridPackLoading}
-        historyEntries={historyEntries}
-        selectedHistoryIdx={effectiveHistoryIdx}
-        onSelectHistoryIdx={(idx) => {
-          setIsPlaying(false);
-          setSelectedHistoryIdx(idx);
-        }}
-        isPlaying={isPlaying}
-        onTogglePlay={() => setIsPlaying((p) => !p)}
-        isHistoryFallbackToEnsemble={isHistoryFallbackToEnsemble}
-      />
+      {manifest && (
+        <>
+          <MapControls
+            basemap={basemap}
+            onSelectBasemap={setBasemap}
+            activeLayer={activeLayer}
+            onSelectLayer={setActiveLayer}
+            showStations={showStations}
+            onToggleStations={() => setShowStations((s) => !s)}
+            opacity={opacity}
+            onChangeOpacity={setOpacity}
+            gridReady={Boolean(latestGridPack)}
+            gridLoading={gridPackLoading}
+            historyEntries={historyEntries}
+            selectedHistoryIdx={effectiveHistoryIdx}
+            onSelectHistoryIdx={(idx) => {
+              setIsPlaying(false);
+              setSelectedHistoryIdx(idx);
+            }}
+            isPlaying={isPlaying}
+            onTogglePlay={() => setIsPlaying((p) => !p)}
+            isHistoryFallbackToEnsemble={isHistoryFallbackToEnsemble}
+          />
 
-      {/* Subtle status hint on wide desktop when inspector is closed */}
-      {!inspected && (
-        <div className="hidden xl:flex absolute top-3 right-14 z-10 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm text-xs text-[var(--text-secondary)]">
-          {latestGridPack ? t.map.gridReady : t.map.loadingGrid}
+          {/* Subtle status hint on wide desktop when inspector is closed */}
+          {!inspected && (
+            <div className="hidden xl:flex absolute top-3 right-14 z-10 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm text-xs text-[var(--text-secondary)]">
+              {latestGridPack ? t.map.gridReady : t.map.loadingGrid}
+            </div>
+          )}
+
+          <InspectorPanel
+            target={inspected}
+            activeTsUtc={activeTsUtc}
+            onClose={() => setInspected(null)}
+          />
+        </>
+      )}
+
+      {loading && !manifest && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[var(--bg-page)]/90 text-sm text-[var(--text-secondary)]">
+          {t.controls.loading}
         </div>
       )}
 
-      <InspectorPanel target={inspected} ecmwf={ecmwf} onClose={() => setInspected(null)} />
+      {error && !manifest && (
+        <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 p-6 text-center bg-[var(--bg-page)]">
+          <div className="text-sm font-medium">{t.controls.errorTitle}</div>
+          <div className="text-xs text-[var(--text-muted)] font-mono-num">{error}</div>
+          <button
+            type="button"
+            onClick={reloadAll}
+            className="px-4 py-2 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] text-xs font-medium cursor-pointer"
+          >
+            {t.controls.retry}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
