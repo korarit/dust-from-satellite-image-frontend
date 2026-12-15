@@ -12,6 +12,7 @@ import {
   type OpenMeteoWeatherSnapshot,
 } from '../../services/openMeteoClient';
 import type { StationLatestRecord } from '../../types/r2';
+import { compareStationAccuracy } from '../../utils/accuracy';
 import { getAqiBand, MODEL_DISPLAY_INFO, REGION_META } from '../../utils/aqi';
 import { AqiBadge } from '../ui/AqiBadge';
 
@@ -104,9 +105,10 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
   const gistdaSample = gistda ? sampleGistdaAtTime(gistda, activeTsUtc) : null;
   const gistdaPm25 = gistdaSample?.pm25 ?? null;
   const gistdaDiffAi =
-    gistdaPm25 != null && predP50 != null ? gistdaPm25 - predP50 : null;
-  const gistdaDiffObs =
-    gistdaPm25 != null && obsPm25 != null ? gistdaPm25 - obsPm25 : null;
+    !isStation && gistdaPm25 != null && predP50 != null ? gistdaPm25 - predP50 : null;
+  const stationAccuracy = isStation
+    ? compareStationAccuracy(obsPm25, predP50, gistdaPm25)
+    : null;
 
   const modelRows = [
     { key: 'ir_pinball', val: isStation ? st?.predicted?.models?.ir_pinball?.p50 : target.cellValues?.ir_pinball_p50 },
@@ -261,20 +263,45 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
             </div>
           )}
 
-          {(gistdaDiffAi != null || gistdaDiffObs != null) && (
-            <div className="flex flex-wrap gap-2 pt-1 border-t border-[var(--border-hairline)] text-[11px] font-mono-num text-[var(--text-secondary)]">
-              {gistdaDiffAi != null && (
-                <span>
-                  {t.map.inspector.gistdaVsAi}:{' '}
-                  {gistdaDiffAi >= 0 ? `+${gistdaDiffAi.toFixed(1)}` : gistdaDiffAi.toFixed(1)}
-                </span>
-              )}
-              {gistdaDiffObs != null && (
-                <span>
-                  {t.map.inspector.gistdaVsObs}:{' '}
-                  {gistdaDiffObs >= 0 ? `+${gistdaDiffObs.toFixed(1)}` : gistdaDiffObs.toFixed(1)}
-                </span>
-              )}
+          {(gistdaDiffAi != null || stationAccuracy?.gistdaDiffObs != null || stationAccuracy?.winner != null) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-hairline)] text-[11px] font-mono-num text-[var(--text-secondary)]">
+              <div className="flex flex-wrap gap-2">
+                {!isStation && gistdaDiffAi != null && (
+                  <span>
+                    {t.map.inspector.gistdaVsAi}:{' '}
+                    {gistdaDiffAi >= 0 ? `+${gistdaDiffAi.toFixed(1)}` : gistdaDiffAi.toFixed(1)}
+                  </span>
+                )}
+                {isStation && stationAccuracy?.gistdaDiffObs != null && (
+                  <span>
+                    {t.map.inspector.gistdaVsObs}:{' '}
+                    {stationAccuracy.gistdaDiffObs >= 0
+                      ? `+${stationAccuracy.gistdaDiffObs.toFixed(1)}`
+                      : stationAccuracy.gistdaDiffObs.toFixed(1)}
+                  </span>
+                )}
+              </div>
+
+              {isStation &&
+                stationAccuracy?.winner != null &&
+                stationAccuracy.aiAbsErr != null &&
+                stationAccuracy.gistdaAbsErr != null && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-sans font-semibold text-[11px] ${
+                      stationAccuracy.winner === 'ai'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        : stationAccuracy.winner === 'gistda'
+                          ? 'bg-rose-500/10 text-[#E11D48]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {stationAccuracy.winner === 'ai'
+                      ? `${t.map.inspector.aiMoreAccurate} (${stationAccuracy.aiAbsErr.toFixed(1)} vs ${stationAccuracy.gistdaAbsErr.toFixed(1)})`
+                      : stationAccuracy.winner === 'gistda'
+                        ? `${t.map.inspector.gistdaMoreAccurate} (${stationAccuracy.gistdaAbsErr.toFixed(1)} vs ${stationAccuracy.aiAbsErr.toFixed(1)})`
+                        : `${t.map.inspector.accuracyTie} (${stationAccuracy.aiAbsErr.toFixed(1)})`}
+                  </span>
+                )}
             </div>
           )}
         </div>

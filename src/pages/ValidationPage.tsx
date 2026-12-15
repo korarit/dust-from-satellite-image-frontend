@@ -7,6 +7,7 @@ import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { fetchGistdaByLocation, type GistdaLocationData } from '../services/gistdaClient';
 import type { RegionKey } from '../types/r2';
+import { compareStation24hMae, compareStationAccuracy } from '../utils/accuracy';
 import { MODEL_DISPLAY_INFO, PCD_AQI_BANDS, REGION_META } from '../utils/aqi';
 import { EChartBox } from '../components/charts/EChartBox';
 import { AqiBadge } from '../components/ui/AqiBadge';
@@ -415,6 +416,24 @@ export function ValidationPage() {
   const selectedObsHist = selectedStationId
     ? stationsHistory7d?.stations?.[selectedStationId]
     : undefined;
+  const stationAccuracy = selectedStation
+    ? compareStationAccuracy(
+        selectedStation.observed?.pm25,
+        selectedStation.predicted?.ensemble?.p50,
+        gistdaData?.latestPm25
+      )
+    : null;
+  const station24hMae = useMemo(
+    () =>
+      compareStation24hMae(
+        selectedObsHist?.ts,
+        selectedObsHist?.pm25,
+        selectedPredHist?.ts,
+        selectedPredHist?.models?.ensemble,
+        gistdaData?.history24h
+      ),
+    [selectedObsHist, selectedPredHist, gistdaData]
+  );
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-10">
@@ -517,56 +536,108 @@ export function ValidationPage() {
         </div>
 
         {selectedStation && (
-          <div className="flex flex-wrap items-center justify-between gap-3 py-2.5 px-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-hairline)] text-xs">
-            <div className="space-y-0.5">
-              <div className="font-semibold text-sm">
-                {locale === 'th' ? selectedStation.name_th : selectedStation.name_en}
+          <div className="py-2.5 px-3.5 rounded-lg bg-[var(--bg-page)] border border-[var(--border-hairline)] text-xs space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="font-semibold text-sm">
+                  {locale === 'th' ? selectedStation.name_th : selectedStation.name_en}
+                </div>
+                <div className="text-[var(--text-secondary)]">
+                  {locale === 'th' ? selectedStation.area_th : selectedStation.area_en}
+                </div>
               </div>
-              <div className="text-[var(--text-secondary)]">
-                {locale === 'th' ? selectedStation.area_th : selectedStation.area_en}
-              </div>
-            </div>
-            <div className="flex items-center gap-4">
-              <div>
-                <span className="text-[var(--text-muted)] mr-1.5">Obs:</span>
-                <span className="font-mono-num font-semibold">
-                  {selectedStation.observed?.pm25 != null
-                    ? `${selectedStation.observed.pm25.toFixed(1)} µg/m³`
-                    : '—'}
-                </span>
-              </div>
-              <div>
-                <span className="text-[var(--text-muted)] mr-1.5">AI:</span>
-                <span className="font-mono-num font-semibold text-[var(--accent)]">
-                  {selectedStation.predicted?.ensemble?.p50 != null
-                    ? `${selectedStation.predicted.ensemble.p50.toFixed(1)} µg/m³`
-                    : '—'}
-                </span>
-              </div>
-              <div
-                title={
-                  gistdaData?.latestTsMs != null
-                    ? `${formatBangkokTime(new Date(gistdaData.latestTsMs).toISOString(), false)} ICT`
-                    : undefined
-                }
-              >
-                <span className="text-[var(--text-muted)] mr-1.5">GISTDA:</span>
-                <span className="font-mono-num font-semibold text-[#E11D48]">
-                  {gistdaData?.latestPm25 != null
-                    ? `${gistdaData.latestPm25.toFixed(1)} µg/m³`
-                    : gistdaLoading
-                      ? '…'
+              <div className="flex flex-wrap items-center gap-4">
+                <div>
+                  <span className="text-[var(--text-muted)] mr-1.5">Obs:</span>
+                  <span className="font-mono-num font-semibold">
+                    {selectedStation.observed?.pm25 != null
+                      ? `${selectedStation.observed.pm25.toFixed(1)} µg/m³`
                       : '—'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--text-muted)] mr-1.5">AI:</span>
+                  <span className="font-mono-num font-semibold text-[var(--accent)]">
+                    {selectedStation.predicted?.ensemble?.p50 != null
+                      ? `${selectedStation.predicted.ensemble.p50.toFixed(1)} µg/m³`
+                      : '—'}
+                  </span>
+                </div>
+                <div
+                  title={
+                    gistdaData?.latestTsMs != null
+                      ? `${formatBangkokTime(new Date(gistdaData.latestTsMs).toISOString(), false)} ICT`
+                      : undefined
+                  }
+                >
+                  <span className="text-[var(--text-muted)] mr-1.5">GISTDA:</span>
+                  <span className="font-mono-num font-semibold text-[#E11D48]">
+                    {gistdaData?.latestPm25 != null
+                      ? `${gistdaData.latestPm25.toFixed(1)} µg/m³`
+                      : gistdaLoading
+                        ? '…'
+                        : '—'}
+                  </span>
+                </div>
+                <AqiBadge
+                  pm25={selectedStation.observed?.pm25 ?? selectedStation.predicted?.ensemble?.p50}
+                  compact
+                />
+                <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                  Air4Thai: {selectedObsHist?.ts.length ?? 0}h · AI: {selectedPredHist?.ts.length ?? 0}h
                 </span>
               </div>
-              <AqiBadge
-                pm25={selectedStation.observed?.pm25 ?? selectedStation.predicted?.ensemble?.p50}
-                compact
-              />
-              <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                Air4Thai: {selectedObsHist?.ts.length ?? 0}h · AI: {selectedPredHist?.ts.length ?? 0}h
-              </span>
             </div>
+
+            {(stationAccuracy?.gistdaDiffObs != null ||
+              stationAccuracy?.winner != null ||
+              station24hMae != null) && (
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--border-hairline)] text-[11px]">
+                {stationAccuracy?.gistdaDiffObs != null && (
+                  <span className="font-mono-num text-[var(--text-secondary)]">
+                    GISTDA {t.map.inspector.gistdaVsObs}:{' '}
+                    {stationAccuracy.gistdaDiffObs >= 0
+                      ? `+${stationAccuracy.gistdaDiffObs.toFixed(1)}`
+                      : stationAccuracy.gistdaDiffObs.toFixed(1)}{' '}
+                    µg/m³
+                  </span>
+                )}
+
+                {stationAccuracy?.winner != null &&
+                  stationAccuracy.aiAbsErr != null &&
+                  stationAccuracy.gistdaAbsErr != null && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-semibold ${
+                        stationAccuracy.winner === 'ai'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                          : stationAccuracy.winner === 'gistda'
+                            ? 'bg-rose-500/10 text-[#E11D48]'
+                            : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {stationAccuracy.winner === 'ai'
+                        ? `${t.map.inspector.aiMoreAccurate} (${t.map.inspector.absErrShort} ${stationAccuracy.aiAbsErr.toFixed(1)} vs ${stationAccuracy.gistdaAbsErr.toFixed(1)})`
+                        : stationAccuracy.winner === 'gistda'
+                          ? `${t.map.inspector.gistdaMoreAccurate} (${t.map.inspector.absErrShort} ${stationAccuracy.gistdaAbsErr.toFixed(1)} vs ${stationAccuracy.aiAbsErr.toFixed(1)})`
+                          : `${t.map.inspector.accuracyTie} (${stationAccuracy.aiAbsErr.toFixed(1)})`}
+                    </span>
+                  )}
+
+                {station24hMae && (
+                  <span className="font-mono-num text-[var(--text-muted)]">
+                    · 24h MAE ({station24hMae.nPairs}h): AI {station24hMae.aiMae.toFixed(1)} vs
+                    GISTDA {station24hMae.gistdaMae.toFixed(1)} →{' '}
+                    <strong className="font-sans text-[var(--text-primary)]">
+                      {station24hMae.winner === 'ai'
+                        ? t.map.inspector.aiMoreAccurate
+                        : station24hMae.winner === 'gistda'
+                          ? t.map.inspector.gistdaMoreAccurate
+                          : t.map.inspector.accuracyTie}
+                    </strong>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
