@@ -3,6 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Cloud, Compass, Wind, X } from 'lucide-react';
 import { useI18n } from '../../contexts/I18nContext';
 import {
+  fetchGistdaByLocation,
+  sampleGistdaAtTime,
+  type GistdaLocationData,
+} from '../../services/gistdaClient';
+import {
   fetchOpenMeteoWeather,
   type OpenMeteoWeatherSnapshot,
 } from '../../services/openMeteoClient';
@@ -31,6 +36,8 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
   const navigate = useNavigate();
   const [weather, setWeather] = useState<OpenMeteoWeatherSnapshot | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
+  const [gistda, setGistda] = useState<GistdaLocationData | null>(null);
+  const [gistdaLoading, setGistdaLoading] = useState(false);
 
   const targetLat = target?.lat;
   const targetLon = target?.lon;
@@ -39,6 +46,8 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
     if (targetLat == null || targetLon == null) {
       setWeather(null);
       setWeatherLoading(false);
+      setGistda(null);
+      setGistdaLoading(false);
       return;
     }
 
@@ -54,6 +63,19 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
       })
       .finally(() => {
         if (!cancelled) setWeatherLoading(false);
+      });
+
+    setGistda(null);
+    setGistdaLoading(true);
+    fetchGistdaByLocation(targetLat, targetLon)
+      .then((data) => {
+        if (!cancelled) setGistda(data);
+      })
+      .catch(() => {
+        if (!cancelled) setGistda(null);
+      })
+      .finally(() => {
+        if (!cancelled) setGistdaLoading(false);
       });
 
     return () => {
@@ -79,6 +101,12 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
 
   const headlineVal = obsPm25 ?? predP50;
   const band = getAqiBand(headlineVal);
+  const gistdaSample = gistda ? sampleGistdaAtTime(gistda, activeTsUtc) : null;
+  const gistdaPm25 = gistdaSample?.pm25 ?? null;
+  const gistdaDiffAi =
+    gistdaPm25 != null && predP50 != null ? gistdaPm25 - predP50 : null;
+  const gistdaDiffObs =
+    gistdaPm25 != null && obsPm25 != null ? gistdaPm25 - obsPm25 : null;
 
   const modelRows = [
     { key: 'ir_pinball', val: isStation ? st?.predicted?.models?.ir_pinball?.p50 : target.cellValues?.ir_pinball_p50 },
@@ -193,6 +221,63 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
             )}
           </div>
         )}
+
+        {/* GISTDA Comparison Card */}
+        <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              {t.map.inspector.gistdaLabel}
+            </span>
+            {gistdaSample?.tsMs != null && (
+              <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                {formatBangkokTime(new Date(gistdaSample.tsMs).toISOString(), false)} ICT
+                {activeTsUtc && !gistdaSample.isMatchedHour
+                  ? ` (${t.map.inspector.gistdaLatestTag})`
+                  : ''}
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-xl font-bold font-mono-num text-[#E11D48]">
+                {gistdaPm25 != null ? gistdaPm25.toFixed(1) : gistdaLoading ? '…' : '—'}
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">µg/m³</span>
+            </div>
+            {gistdaPm25 != null && <AqiBadge pm25={gistdaPm25} compact />}
+          </div>
+
+          {(gistda?.locationTh || gistda?.locationEn || gistda?.avg24hrs != null) && (
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+              <span className="truncate">
+                {locale === 'th' ? gistda?.locationTh ?? gistda?.locationEn : gistda?.locationEn ?? gistda?.locationTh}
+              </span>
+              {gistda?.avg24hrs != null && (
+                <span className="font-mono-num shrink-0">
+                  {t.map.inspector.gistdaAvg24h}: {gistda.avg24hrs.toFixed(1)}
+                </span>
+              )}
+            </div>
+          )}
+
+          {(gistdaDiffAi != null || gistdaDiffObs != null) && (
+            <div className="flex flex-wrap gap-2 pt-1 border-t border-[var(--border-hairline)] text-[11px] font-mono-num text-[var(--text-secondary)]">
+              {gistdaDiffAi != null && (
+                <span>
+                  {t.map.inspector.gistdaVsAi}:{' '}
+                  {gistdaDiffAi >= 0 ? `+${gistdaDiffAi.toFixed(1)}` : gistdaDiffAi.toFixed(1)}
+                </span>
+              )}
+              {gistdaDiffObs != null && (
+                <span>
+                  {t.map.inspector.gistdaVsObs}:{' '}
+                  {gistdaDiffObs >= 0 ? `+${gistdaDiffObs.toFixed(1)}` : gistdaDiffObs.toFixed(1)}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Health Advice */}
         {headlineVal != null && (

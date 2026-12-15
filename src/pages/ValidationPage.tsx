@@ -5,6 +5,7 @@ import { Search } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { fetchGistdaByLocation, type GistdaLocationData } from '../services/gistdaClient';
 import type { RegionKey } from '../types/r2';
 import { MODEL_DISPLAY_INFO, PCD_AQI_BANDS, REGION_META } from '../utils/aqi';
 import { EChartBox } from '../components/charts/EChartBox';
@@ -29,6 +30,8 @@ export function ValidationPage() {
   const [selectedStationId, setSelectedStationId] = useState<string>(
     () => searchParams.get('station') || ''
   );
+  const [gistdaData, setGistdaData] = useState<GistdaLocationData | null>(null);
+  const [gistdaLoading, setGistdaLoading] = useState(false);
 
   const stationsList = useMemo(() => stationsLatest?.stations ?? [], [stationsLatest]);
 
@@ -66,6 +69,32 @@ export function ValidationPage() {
     () => stationsList.find((s) => s.station_id === selectedStationId) ?? null,
     [stationsList, selectedStationId]
   );
+
+  useEffect(() => {
+    if (!selectedStation) {
+      setGistdaData(null);
+      setGistdaLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setGistdaData(null);
+    setGistdaLoading(true);
+    fetchGistdaByLocation(selectedStation.lat, selectedStation.lon)
+      .then((res) => {
+        if (!cancelled) setGistdaData(res);
+      })
+      .catch(() => {
+        if (!cancelled) setGistdaData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setGistdaLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedStation]);
 
   // Build 7-day Station Time-Series ECharts Option
   const stationChartOption = useMemo<echarts.EChartsOption>(() => {
@@ -113,6 +142,12 @@ export function ValidationPage() {
     }
     const ensData = breakGaps(ensRaw);
 
+    const gistdaRaw: [number, number][] = (gistdaData?.history24h ?? []).map((pt) => [
+      pt.tsMs,
+      pt.pm25,
+    ]);
+    const gistdaSeriesData = breakGaps(gistdaRaw);
+
     const series: echarts.SeriesOption[] = [
       {
         name: locale === 'th' ? 'ค่าจริง (Air4Thai)' : 'Observed (Air4Thai)',
@@ -140,6 +175,19 @@ export function ValidationPage() {
         itemStyle: { color: predCol },
       },
     ];
+
+    if (gistdaSeriesData.length > 0) {
+      series.push({
+        name: locale === 'th' ? 'GISTDA (24 ชม.)' : 'GISTDA (24h)',
+        type: 'line',
+        data: gistdaSeriesData,
+        smooth: 0.2,
+        symbol: 'diamond',
+        symbolSize: 5,
+        lineStyle: { width: 2.0, color: '#E11D48' },
+        itemStyle: { color: '#E11D48' },
+      });
+    }
 
     if (predRec?.models) {
       const subColors: Record<string, string> = {
@@ -196,7 +244,7 @@ export function ValidationPage() {
       },
       series,
     };
-  }, [selectedStationId, stationsHistory7d, theme, locale]);
+  }, [selectedStationId, stationsHistory7d, gistdaData, theme, locale]);
 
   // Scatter Option (Latest Hour Observed vs Predicted)
   const scatterOption = useMemo<echarts.EChartsOption>(() => {
@@ -493,6 +541,22 @@ export function ValidationPage() {
                   {selectedStation.predicted?.ensemble?.p50 != null
                     ? `${selectedStation.predicted.ensemble.p50.toFixed(1)} µg/m³`
                     : '—'}
+                </span>
+              </div>
+              <div
+                title={
+                  gistdaData?.latestTsMs != null
+                    ? `${formatBangkokTime(new Date(gistdaData.latestTsMs).toISOString(), false)} ICT`
+                    : undefined
+                }
+              >
+                <span className="text-[var(--text-muted)] mr-1.5">GISTDA:</span>
+                <span className="font-mono-num font-semibold text-[#E11D48]">
+                  {gistdaData?.latestPm25 != null
+                    ? `${gistdaData.latestPm25.toFixed(1)} µg/m³`
+                    : gistdaLoading
+                      ? '…'
+                      : '—'}
                 </span>
               </div>
               <AqiBadge
