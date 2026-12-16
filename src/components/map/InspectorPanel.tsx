@@ -153,7 +153,7 @@ export function InspectorPanel({
 
   return (
     <aside
-      className="fixed md:absolute z-30 bottom-16 md:bottom-auto md:top-3 md:right-3 inset-x-0 md:inset-x-auto md:w-[360px] max-h-[62dvh] md:max-h-[calc(100%-24px)] bg-[var(--bg-surface)] border-t md:border border-[var(--border-hairline)] rounded-t-2xl md:rounded-xl shadow-lg flex flex-col overflow-hidden"
+      className="absolute z-30 bottom-0 md:bottom-auto md:top-3 md:right-3 inset-x-0 md:inset-x-auto md:w-[360px] max-h-[65%] md:max-h-[calc(100%-24px)] bg-[var(--bg-surface)] border-t md:border border-[var(--border-hairline)] rounded-t-2xl md:rounded-xl shadow-lg flex flex-col overflow-hidden"
       aria-label="Location inspector"
     >
       {/* Mobile drag handle */}

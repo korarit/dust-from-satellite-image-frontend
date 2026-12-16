@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         className={
           isMapRoute
-            ? 'flex-1 min-h-0 relative h-[calc(100dvh-56px-64px)] md:h-[calc(100dvh-56px)] overflow-hidden'
+            ? 'flex-1 min-h-0 relative overflow-hidden'
             : 'flex-1 pb-20 md:pb-12'
         }
       >
@@ -154,7 +154,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Bottom Navigation */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 pb-safe border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm grid grid-cols-4"
+        className={`md:hidden z-40 min-h-16 pt-1 pb-safe border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm grid grid-cols-4 ${
+          isMapRoute ? 'shrink-0 relative' : 'fixed bottom-0 inset-x-0'
+        }`}
         aria-label="Mobile navigation"
       >
         {navItems.map((item) => (
