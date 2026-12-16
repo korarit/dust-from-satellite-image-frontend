@@ -187,7 +187,7 @@ export function ValidationPage() {
           silent: true,
           symbol: 'none',
           lineStyle: { type: 'dashed', color: '#EA580C', width: 1 },
-          label: { formatter: '37.5 µg/m³', color: '#EA580C', fontSize: 10 },
+          label: { formatter: '37.5 µg/m³', color: '#EA580C', fontSize: 13 },
           data: [{ yAxis: 37.5 }],
         },
       },
@@ -262,27 +262,27 @@ export function ValidationPage() {
         confine: true,
         backgroundColor: isDark ? '#161B22' : '#FFFFFF',
         borderColor: isDark ? '#2A313C' : '#E4E4DF',
-        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 12 },
+        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 16 },
       },
       legend: {
         type: 'scroll',
         bottom: 0,
         selected: legendSelected,
-        pageIconSize: 12,
-        textStyle: { color: textCol, fontSize: 11 },
+        pageIconSize: 15,
+        textStyle: { color: textCol, fontSize: 15 },
       },
-      grid: { left: 38, right: 12, top: 22, bottom: 40 },
+      grid: { left: 46, right: 16, top: 28, bottom: 48 },
       xAxis: {
         type: 'time',
-        axisLabel: { color: textCol, fontSize: 10, hideOverlap: true },
+        axisLabel: { color: textCol, fontSize: 13, hideOverlap: true },
         axisLine: { lineStyle: { color: gridCol } },
         splitLine: { show: false },
       },
       yAxis: {
         type: 'value',
         name: 'µg/m³',
-        nameTextStyle: { color: textCol, fontSize: 10 },
-        axisLabel: { color: textCol, fontSize: 10 },
+        nameTextStyle: { color: textCol, fontSize: 13 },
+        axisLabel: { color: textCol, fontSize: 13 },
         splitLine: { lineStyle: { color: gridCol } },
       },
       series,
@@ -316,22 +316,22 @@ export function ValidationPage() {
         trigger: 'item',
         backgroundColor: isDark ? '#161B22' : '#FFFFFF',
         borderColor: isDark ? '#2A313C' : '#E4E4DF',
-        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 12 },
+        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 16 },
         formatter: (params: unknown) => {
           const p = params as { name: string; value: [number, number] };
           return `<b>${p.name}</b><br/>Obs: ${p.value[0].toFixed(1)} · Pred: ${p.value[1].toFixed(1)} µg/m³`;
         },
       },
-      grid: { left: 46, right: 20, top: 20, bottom: 42 },
+      grid: { left: 56, right: 22, top: 26, bottom: 50 },
       xAxis: {
         type: 'value',
         name: locale === 'th' ? 'ค่าจริง (µg/m³)' : 'Observed (µg/m³)',
         nameLocation: 'middle',
-        nameGap: 24,
+        nameGap: 30,
         min: 0,
         max: axisMax,
-        nameTextStyle: { color: textCol, fontSize: 11 },
-        axisLabel: { color: textCol, fontSize: 10 },
+        nameTextStyle: { color: textCol, fontSize: 15 },
+        axisLabel: { color: textCol, fontSize: 13 },
         splitLine: { lineStyle: { color: gridCol } },
       },
       yAxis: {
@@ -339,8 +339,8 @@ export function ValidationPage() {
         name: locale === 'th' ? 'ทำนาย' : 'Predicted',
         min: 0,
         max: axisMax,
-        nameTextStyle: { color: textCol, fontSize: 11 },
-        axisLabel: { color: textCol, fontSize: 10 },
+        nameTextStyle: { color: textCol, fontSize: 15 },
+        axisLabel: { color: textCol, fontSize: 13 },
         splitLine: { lineStyle: { color: gridCol } },
       },
       series: [
@@ -385,24 +385,24 @@ export function ValidationPage() {
         axisPointer: { type: 'shadow' },
         backgroundColor: isDark ? '#161B22' : '#FFFFFF',
         borderColor: isDark ? '#2A313C' : '#E4E4DF',
-        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 12 },
+        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 16 },
         valueFormatter: (val) => `${Number(val).toFixed(1)}%`,
       },
       legend: {
         bottom: 0,
-        textStyle: { color: textCol, fontSize: 10 },
+        textStyle: { color: textCol, fontSize: 13 },
       },
-      grid: { left: 90, right: 16, top: 12, bottom: 54 },
+      grid: { left: 115, right: 18, top: 14, bottom: 68 },
       xAxis: {
         type: 'value',
         max: 100,
-        axisLabel: { color: textCol, fontSize: 10, formatter: '{value}%' },
+        axisLabel: { color: textCol, fontSize: 13, formatter: '{value}%' },
         splitLine: { show: false },
       },
       yAxis: {
         type: 'category',
         data: keys.map((k) => (locale === 'th' ? REGION_META[k].nameTh : REGION_META[k].nameEn)),
-        axisLabel: { color: textCol, fontSize: 11 },
+        axisLabel: { color: textCol, fontSize: 15 },
         axisLine: { show: false },
         axisTick: { show: false },
       },
@@ -545,7 +545,7 @@ export function ValidationPage() {
             <select
               value={regionFilter}
               onChange={(e) => setRegionFilter(e.target.value as 'all' | RegionKey)}
-              className="h-10 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs font-medium outline-none"
+              className="h-11 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs font-medium outline-none"
             >
               <option value="all">{t.validation.allRegions}</option>
               {(Object.keys(REGION_META) as RegionKey[]).map((rk) => (
@@ -555,14 +555,14 @@ export function ValidationPage() {
               ))}
             </select>
 
-            <div className="relative flex-1 sm:w-56">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="relative flex-1 sm:w-64">
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.validation.searchStationPlaceholder}
-                className="w-full h-10 pl-8 pr-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs outline-none"
+                className="w-full h-11 pl-9 pr-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs outline-none"
               />
             </div>
 
@@ -573,7 +573,7 @@ export function ValidationPage() {
                 setSearchParams({ station: e.target.value });
               }}
               aria-label={t.validation.selectStationLabel}
-              className="h-10 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs font-medium outline-none sm:max-w-[230px]"
+              className="h-11 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs font-medium outline-none sm:max-w-[280px]"
             >
               {filteredStations.map((st) => (
                 <option key={st.station_id} value={st.station_id}>
@@ -632,14 +632,14 @@ export function ValidationPage() {
                   pm25={selectedStation.observed?.pm25 ?? selectedStation.predicted?.ensemble?.p50}
                   compact
                 />
-                <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                <span className="text-2xs font-mono-num text-[var(--text-muted)]">
                   Air4Thai: {selectedObsHist?.ts.length ?? 0}h · AI: {selectedPredHist?.ts.length ?? 0}h
                 </span>
                 <button
                   type="button"
                   onClick={() => setExportOpen(true)}
                   title={t.exportCard.btnTitle}
-                  className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
+                  className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
                 >
                   <ImageDown className="w-3.5 h-3.5 text-[var(--accent)]" />
                   <span>{t.exportCard.btnLabel}</span>
@@ -650,7 +650,7 @@ export function ValidationPage() {
             {(stationAccuracy?.gistdaDiffObs != null ||
               stationAccuracy?.winner != null ||
               station24hMae != null) && (
-              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--border-hairline)] text-[11px]">
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[var(--border-hairline)] text-2xs">
                 {stationAccuracy?.gistdaDiffObs != null && (
                   <span className="font-mono-num text-[var(--text-secondary)]">
                     GISTDA {t.map.inspector.gistdaVsObs}:{' '}
@@ -699,7 +699,7 @@ export function ValidationPage() {
           </div>
         )}
 
-        <EChartBox option={stationChartOption} height={310} />
+        <EChartBox option={stationChartOption} height={340} />
 
         {(!selectedPredHist || selectedPredHist.ts.length === 0) && (
           <p className="text-xs text-[var(--text-muted)]">{t.validation.noPredHistoryYet}</p>
@@ -814,7 +814,7 @@ export function ValidationPage() {
                           {info ? (locale === 'th' ? info.labelTh : info.labelEn) : key}
                         </div>
                         {info && (
-                          <div className="text-[11px] text-[var(--text-secondary)]">
+                          <div className="text-2xs text-[var(--text-secondary)]">
                             {locale === 'th' ? info.roleTh : info.roleEn}
                           </div>
                         )}
@@ -857,15 +857,15 @@ export function ValidationPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div>
-                      <div className="text-[10px] text-[var(--text-muted)]">MAE</div>
+                      <div className="text-3xs text-[var(--text-muted)]">MAE</div>
                       <div className="font-mono-num font-semibold">{metrics.mae.toFixed(2)}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[var(--text-muted)]">RMSE</div>
+                      <div className="text-3xs text-[var(--text-muted)]">RMSE</div>
                       <div className="font-mono-num">{metrics.rmse.toFixed(2)}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] text-[var(--text-muted)]">Bias</div>
+                      <div className="text-3xs text-[var(--text-muted)]">Bias</div>
                       <div className="font-mono-num">
                         {metrics.bias >= 0 ? `+${metrics.bias.toFixed(2)}` : metrics.bias.toFixed(2)}
                       </div>
@@ -884,7 +884,7 @@ export function ValidationPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold">{t.validation.latestSnapshotTitle}</h2>
             {stationsLatest?.latest_station_ts_utc && (
-              <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span className="text-2xs font-mono-num text-[var(--text-muted)]">
                 {formatBangkokTime(stationsLatest.latest_station_ts_utc, false)} ICT
               </span>
             )}
@@ -892,7 +892,7 @@ export function ValidationPage() {
           <p className="text-xs text-[var(--text-secondary)]">
             {t.validation.latestSnapshotHelper}
           </p>
-          <EChartBox option={scatterOption} height={290} />
+          <EChartBox option={scatterOption} height={320} />
         </div>
 
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2">
@@ -900,7 +900,7 @@ export function ValidationPage() {
           <p className="text-xs text-[var(--text-secondary)]">
             {t.validation.regionalSectionHelper}
           </p>
-          <EChartBox option={regionalChartOption} height={290} />
+          <EChartBox option={regionalChartOption} height={320} />
         </div>
       </section>
     </div>

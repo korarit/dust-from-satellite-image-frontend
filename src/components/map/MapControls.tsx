@@ -128,7 +128,7 @@ export function MapControls({
   return (
     <>
       {/* Top-Left Compact Layer Trigger + Stage Switcher + Station Picker + Basemap Switcher */}
-      <div className="absolute top-3 left-3 z-20 max-w-[calc(100vw-64px)] sm:max-w-[760px]">
+      <div className="absolute top-3 left-3 z-20 max-w-[calc(100vw-64px)] sm:max-w-[880px]">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
@@ -136,7 +136,7 @@ export function MapControls({
               setStationSearchOpen(false);
               setPanelOpen((o) => !o);
             }}
-            className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium text-[var(--text-primary)] cursor-pointer max-w-[185px] sm:max-w-[270px]"
+            className="h-10 sm:h-11 px-3 sm:px-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium text-[var(--text-primary)] cursor-pointer max-w-[220px] sm:max-w-[330px]"
           >
             <Layers className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span className="truncate">{layerLabel}</span>
@@ -150,7 +150,7 @@ export function MapControls({
           {/* 2-Stage / 1-Stage Quick Toggle */}
           {hasStage1Layer && (
             <div
-              className="h-9 sm:h-10 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 sm:gap-1"
+              className="h-10 sm:h-11 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 sm:gap-1"
               role="group"
               aria-label={t.map.stageToggle.label}
               title={t.map.stageToggle.tooltip}
@@ -159,7 +159,7 @@ export function MapControls({
                 type="button"
                 disabled={!gridReady}
                 onClick={() => handleStageSwitch('stage2')}
-                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 ${
+                className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg text-2xs sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 ${
                   isStagePrimaryActive && activeStage === 'stage2'
                     ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -171,7 +171,7 @@ export function MapControls({
                 type="button"
                 disabled={!gridReady}
                 onClick={() => handleStageSwitch('stage1')}
-                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 ${
+                className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg text-2xs sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 ${
                   isStagePrimaryActive && activeStage === 'stage1'
                     ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -190,27 +190,27 @@ export function MapControls({
                 setPanelOpen(false);
                 setStationSearchOpen((o) => !o);
               }}
-              className={`h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border shadow-sm flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              className={`h-10 sm:h-11 px-3 sm:px-3.5 rounded-xl border shadow-sm flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                 stationSearchOpen
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm text-[var(--text-primary)]'
               }`}
             >
-              <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <MapPin className="w-4 h-4 text-[var(--accent)] shrink-0" />
               <span>{t.map.stationPickerBtn}</span>
             </button>
           )}
 
           {/* OSM / Esri Satellite Segmented Toggle */}
           <div
-            className="h-9 sm:h-10 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 sm:gap-1"
+            className="h-10 sm:h-11 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 sm:gap-1"
             role="group"
             aria-label="Basemap"
           >
             <button
               type="button"
               onClick={() => onSelectBasemap('osm')}
-              className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg text-2xs sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 basemap === 'osm'
                   ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -221,7 +221,7 @@ export function MapControls({
             <button
               type="button"
               onClick={() => onSelectBasemap('satellite')}
-              className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg text-2xs sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 basemap === 'satellite'
                   ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -233,20 +233,20 @@ export function MapControls({
         </div>
 
         {stationSearchOpen && (
-          <div className="mt-2 p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-lg w-[min(320px,calc(100vw-24px))] space-y-2">
+          <div className="mt-2 p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-lg w-[min(360px,calc(100vw-24px))] space-y-2">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={stationQuery}
                 onChange={(e) => setStationQuery(e.target.value)}
                 placeholder={t.map.stationSearchPlaceholder}
                 autoFocus
-                className="w-full h-9 pl-8 pr-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs outline-none"
+                className="w-full h-10 pl-9 pr-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs outline-none"
               />
             </div>
             {userLocation && (
-              <div className="text-[10px] text-[var(--accent)] font-medium px-1">
+              <div className="text-3xs text-[var(--accent)] font-medium px-1">
                 {t.map.stationNearYou}
               </div>
             )}
@@ -278,7 +278,7 @@ export function MapControls({
                           <div className="text-xs font-medium text-[var(--text-primary)] truncate">
                             {locale === 'th' ? st.name_th : st.name_en}
                           </div>
-                          <div className="text-[10px] text-[var(--text-muted)] truncate font-mono-num">
+                          <div className="text-3xs text-[var(--text-muted)] truncate font-mono-num">
                             {st.station_id}
                             {distKm != null ? ` · ${distKm.toFixed(1)} ${t.map.gpsAwayKm}` : ''}
                           </div>
@@ -296,7 +296,7 @@ export function MapControls({
         )}
 
         {panelOpen && (
-          <div className="mt-2 p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-lg space-y-3 max-h-[65dvh] overflow-y-auto w-[300px] sm:w-[325px]">
+          <div className="mt-2 p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-lg space-y-3 max-h-[65dvh] overflow-y-auto w-[325px] sm:w-[375px]">
             {/* Stations Switch + Opacity */}
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
               <span className="text-xs font-medium text-[var(--text-primary)]">
@@ -337,7 +337,7 @@ export function MapControls({
 
             {/* Basic PM2.5 Layers */}
             <div className="space-y-1">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
+              <div className="text-2xs font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-1.5">
                 {t.map.layers.basicTitle}
               </div>
               {BASIC_LAYERS.map((id) => {
@@ -362,7 +362,7 @@ export function MapControls({
                     }`}
                   >
                     <div className="text-xs font-medium text-[var(--text-primary)]">{meta.label}</div>
-                    <div className="text-[11px] text-[var(--text-secondary)] leading-snug mt-0.5">
+                    <div className="text-2xs text-[var(--text-secondary)] leading-snug mt-0.5">
                       {meta.desc}
                     </div>
                   </button>
@@ -372,7 +372,7 @@ export function MapControls({
 
             {/* Individual Models & Satellite IR Layers */}
             <div className="pt-2 border-t border-[var(--border-hairline)] space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <div className="text-2xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {t.map.layers.advancedTitle}
               </div>
               <div className="space-y-1">
@@ -397,7 +397,7 @@ export function MapControls({
                       <div className="text-xs font-medium text-[var(--text-primary)]">
                         {meta.label}
                       </div>
-                      <div className="text-[11px] text-[var(--text-secondary)]">{meta.desc}</div>
+                      <div className="text-2xs text-[var(--text-secondary)]">{meta.desc}</div>
                     </button>
                   );
                 })}
@@ -405,7 +405,7 @@ export function MapControls({
             </div>
 
             {gridLoading && (
-              <div className="text-[11px] text-[var(--text-muted)] pt-1">{t.map.loadingGrid}</div>
+              <div className="text-2xs text-[var(--text-muted)] pt-1">{t.map.loadingGrid}</div>
             )}
           </div>
         )}
@@ -415,16 +415,16 @@ export function MapControls({
       <div className="hidden sm:block absolute bottom-20 left-3 z-10 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm">
         {isUncertaintyLayer(activeLayer) ? (
           <div>
-            <div className="text-[10px] font-medium text-[var(--text-secondary)] mb-1">
+            <div className="text-3xs font-medium text-[var(--text-secondary)] mb-1">
               {t.map.uncertaintyLegendTitle}
             </div>
             <div
-              className="w-44 h-2 rounded-full"
+              className="w-56 h-2 rounded-full"
               style={{
                 background: 'linear-gradient(90deg, #14b8a6 0%, #38bdf8 35%, #f59e0b 70%, #dc2626 100%)',
               }}
             />
-            <div className="flex justify-between text-[10px] font-mono-num text-[var(--text-muted)] mt-1">
+            <div className="flex justify-between text-3xs font-mono-num text-[var(--text-muted)] mt-1">
               <span>0</span>
               <span>12</span>
               <span>25</span>
@@ -433,17 +433,17 @@ export function MapControls({
           </div>
         ) : (
           <div>
-            <div className="text-[10px] font-medium text-[var(--text-secondary)] mb-1">
+            <div className="text-3xs font-medium text-[var(--text-secondary)] mb-1">
               {t.map.legendTitle}
             </div>
             <div
-              className="w-48 h-2 rounded-full"
+              className="w-60 h-2 rounded-full"
               style={{
                 background:
                   'linear-gradient(90deg, #00B0F0 0%, #92D050 20%, #FACC15 35%, #FF7C00 60%, #EF4444 85%, #8C004B 100%)',
               }}
             />
-            <div className="flex justify-between text-[10px] font-mono-num text-[var(--text-muted)] mt-1">
+            <div className="flex justify-between text-3xs font-mono-num text-[var(--text-muted)] mt-1">
               <span>0</span>
               <span>15</span>
               <span>25</span>
@@ -457,20 +457,20 @@ export function MapControls({
 
       {/* Bottom Timeline Scrubber */}
       {historyEntries.length > 0 && (
-        <div className="absolute bottom-3 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:w-[min(560px,calc(100%-32px))] z-20 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-3">
+        <div className="absolute bottom-3 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:w-[min(620px,calc(100%-32px))] z-20 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-3">
           {historyEntries.length > 1 && (
             <button
               type="button"
               onClick={onTogglePlay}
               aria-label={isPlaying ? t.map.timeline.pause : t.map.timeline.play}
-              className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer hover:bg-[var(--bg-subtle)]"
+              className="w-9 h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer hover:bg-[var(--bg-subtle)]"
             >
-              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             </button>
           )}
 
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between text-[11px] mb-1">
+            <div className="flex items-center justify-between text-2xs mb-1">
               <span className="text-[var(--text-secondary)] font-medium">
                 {t.map.timeline.title}
                 {isHistoryFallbackToEnsemble ? ' · Ensemble' : ''}

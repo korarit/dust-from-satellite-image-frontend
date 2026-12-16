@@ -1,6 +1,31 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
+@theme {
+  --text-3xs: 0.8125rem;
+  --text-3xs--line-height: 1.35;
+  --text-2xs: 0.9375rem;
+  --text-2xs--line-height: 1.35;
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 1.125rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1.25rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.4375rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.625rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.875rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 1.2;
+  --text-4xl: 2.875rem;
+  --text-4xl--line-height: 1.15;
+  --text-5xl: 3.75rem;
+  --text-5xl--line-height: 1.05;
+}
+
 @layer base {
   :root {
     --bg-page: #F6F6F4;
@@ -52,6 +77,10 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+  }
+
+  body {
+    font-size: var(--text-base);
   }
 }
 
@@ -119,7 +148,7 @@ input[type="range"].editorial-slider::-moz-range-thumb {
 .maplibregl-ctrl-attrib {
   background: var(--bg-overlay) !important;
   color: var(--text-muted) !important;
-  font-size: 10px !important;
+  font-size: 13px !important;
 }
 
 .maplibregl-ctrl-attrib a {

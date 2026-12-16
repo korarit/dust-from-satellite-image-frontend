@@ -242,7 +242,7 @@ export function InspectorPanel({
   return (
     <>
     <aside
-      className="absolute z-30 bottom-0 md:bottom-auto md:top-3 md:right-3 inset-x-0 md:inset-x-auto md:w-[360px] max-h-[65%] md:max-h-[calc(100%-24px)] bg-[var(--bg-surface)] border-t md:border border-[var(--border-hairline)] rounded-t-2xl md:rounded-xl shadow-lg flex flex-col overflow-hidden"
+      className="absolute z-30 bottom-0 md:bottom-auto md:top-3 md:right-3 inset-x-0 md:inset-x-auto md:w-[420px] max-h-[65%] md:max-h-[calc(100%-24px)] bg-[var(--bg-surface)] border-t md:border border-[var(--border-hairline)] rounded-t-2xl md:rounded-xl shadow-lg flex flex-col overflow-hidden"
       aria-label="Location inspector"
     >
       {/* Mobile drag handle */}
@@ -253,7 +253,7 @@ export function InspectorPanel({
       {/* Header */}
       <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
+          <div className="text-2xs font-medium uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
             {target.isGps && <Navigation className="w-3 h-3 text-[#2563EB]" />}
             <span>
               {isStation
@@ -292,16 +292,16 @@ export function InspectorPanel({
             onClick={() => setExportOpen(true)}
             title={t.exportCard.btnTitle}
             aria-label={t.exportCard.btnTitle}
-            className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
+            className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
           >
-            <ImageDown className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <ImageDown className="w-4 h-4 text-[var(--accent)]" />
             <span>{t.exportCard.btnLabel}</span>
           </button>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.map.inspector.close}
-            className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="w-9 h-9 rounded-lg border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -314,7 +314,7 @@ export function InspectorPanel({
         {isStation ? (
           <div className="grid grid-cols-2 gap-2.5">
             <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
-              <div className="text-[11px] text-[var(--text-secondary)]">
+              <div className="text-2xs text-[var(--text-secondary)]">
                 {t.map.inspector.observedLabel}
               </div>
               <div className="mt-1 flex items-baseline gap-1">
@@ -324,16 +324,16 @@ export function InspectorPanel({
                 <span className="text-xs text-[var(--text-muted)]">µg/m³</span>
               </div>
               {st?.observed?.timestamp_utc && (
-                <div className="text-[11px] text-[var(--text-muted)] mt-1 font-mono-num">
+                <div className="text-2xs text-[var(--text-muted)] mt-1 font-mono-num">
                   {formatBangkokTime(st.observed.timestamp_utc, false)} ICT
                 </div>
               )}
             </div>
 
             <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
-              <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between gap-1 text-2xs text-[var(--text-secondary)]">
                 <span>{t.map.inspector.predictedLabel}</span>
-                <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-[10px] font-semibold">
+                <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-3xs font-semibold">
                   {useStage1 ? '1-Stage' : '2-Stage'}
                 </span>
               </div>
@@ -344,12 +344,12 @@ export function InspectorPanel({
                 <span className="text-xs text-[var(--text-muted)]">µg/m³</span>
               </div>
               {predP10 != null && predP90 != null && (
-                <div className="text-[11px] text-[var(--text-muted)] mt-1 font-mono-num">
+                <div className="text-2xs text-[var(--text-muted)] mt-1 font-mono-num">
                   {predP10.toFixed(0)}–{predP90.toFixed(0)} µg/m³
                 </div>
               )}
               {stage1P50 != null && stage2P50 != null && (
-                <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono-num">
+                <div className="text-2xs text-[var(--text-secondary)] mt-1 font-mono-num">
                   {useStage1 ? '2-Stage' : '1-Stage'}: {(useStage1 ? stage2P50 : stage1P50).toFixed(1)} µg/m³
                 </div>
               )}
@@ -359,7 +359,7 @@ export function InspectorPanel({
           <div className="p-3.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
             <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
               <span>{t.map.inspector.predictedLabel}</span>
-              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-[10px] font-semibold">
+              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-3xs font-semibold">
                 {useStage1 ? '1-Stage' : '2-Stage'}
               </span>
             </div>
@@ -381,7 +381,7 @@ export function InspectorPanel({
               </div>
             )}
             {stage1P50 != null && stage2P50 != null && (
-              <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)]">
+              <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-2xs font-mono-num text-[var(--text-secondary)]">
                 <span>
                   2-Stage: <strong className="text-[var(--text-primary)]">{stage2P50.toFixed(1)}</strong> ·
                   1-Stage: <strong className="text-[var(--text-primary)]">{stage1P50.toFixed(1)}</strong>
@@ -399,7 +399,7 @@ export function InspectorPanel({
         {!isStation && target.nearestStation && (
           <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] flex items-center justify-between gap-2.5">
             <div className="min-w-0">
-              <div className="text-[11px] text-[var(--text-muted)]">
+              <div className="text-2xs text-[var(--text-muted)]">
                 {t.map.gpsNearestStation} ·{' '}
                 <span className="font-mono-num">
                   {target.nearestStation.distKm.toFixed(1)} {t.map.gpsAwayKm}
@@ -411,7 +411,7 @@ export function InspectorPanel({
                   : target.nearestStation.station.name_en}
               </div>
               {target.nearestStation.station.observed?.pm25 != null && (
-                <div className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+                <div className="text-2xs font-mono-num text-[var(--text-secondary)]">
                   Air4Thai: {target.nearestStation.station.observed.pm25.toFixed(1)} µg/m³
                 </div>
               )}
@@ -420,7 +420,7 @@ export function InspectorPanel({
               <button
                 type="button"
                 onClick={() => onSelectStation(target.nearestStation!.station)}
-                className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--accent)] shrink-0 cursor-pointer"
+                className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--accent)] shrink-0 cursor-pointer"
               >
                 {t.map.gpsViewStation}
               </button>
@@ -431,11 +431,11 @@ export function InspectorPanel({
         {/* GISTDA Comparison Card */}
         <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+            <span className="text-2xs font-medium text-[var(--text-secondary)]">
               {t.map.inspector.gistdaLabel}
             </span>
             {gistdaSample?.tsMs != null && (
-              <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span className="text-2xs font-mono-num text-[var(--text-muted)]">
                 {formatBangkokTime(new Date(gistdaSample.tsMs).toISOString(), false)} ICT
                 {activeTsUtc && !gistdaSample.isMatchedHour
                   ? ` (${t.map.inspector.gistdaLatestTag})`
@@ -455,7 +455,7 @@ export function InspectorPanel({
           </div>
 
           {(gistda?.locationTh || gistda?.locationEn || gistda?.avg24hrs != null) && (
-            <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)]">
+            <div className="flex items-center justify-between gap-2 text-2xs text-[var(--text-muted)]">
               <span className="truncate">
                 {locale === 'th' ? gistda?.locationTh ?? gistda?.locationEn : gistda?.locationEn ?? gistda?.locationTh}
               </span>
@@ -468,7 +468,7 @@ export function InspectorPanel({
           )}
 
           {(gistdaDiffAi != null || stationAccuracy?.gistdaDiffObs != null || stationAccuracy?.winner != null) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-hairline)] text-[11px] font-mono-num text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border-hairline)] text-2xs font-mono-num text-[var(--text-secondary)]">
               <div className="flex flex-wrap gap-2">
                 {!isStation && gistdaDiffAi != null && (
                   <span>
@@ -491,7 +491,7 @@ export function InspectorPanel({
                 stationAccuracy.aiAbsErr != null &&
                 stationAccuracy.gistdaAbsErr != null && (
                   <span
-                    className={`px-2 py-0.5 rounded-full font-sans font-semibold text-[11px] ${
+                    className={`px-2 py-0.5 rounded-full font-sans font-semibold text-2xs ${
                       stationAccuracy.winner === 'ai'
                         ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                         : stationAccuracy.winner === 'gistda'
@@ -528,7 +528,7 @@ export function InspectorPanel({
             title={weather?.windDir != null ? `${Math.round(weather.windDir)}°` : undefined}
           >
             <Wind className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
-            <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.windLabel}</div>
+            <div className="text-3xs text-[var(--text-muted)] mt-1">{t.map.inspector.windLabel}</div>
             <div className="text-xs font-mono-num font-semibold mt-0.5">
               {weather?.windSpeed != null
                 ? `${weather.windSpeed.toFixed(1)} m/s`
@@ -539,14 +539,14 @@ export function InspectorPanel({
           </div>
           <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
             <Compass className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
-            <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.blhLabel}</div>
+            <div className="text-3xs text-[var(--text-muted)] mt-1">{t.map.inspector.blhLabel}</div>
             <div className="text-xs font-mono-num font-semibold mt-0.5">
               {weather?.blh != null ? `${Math.round(weather.blh)} m` : weatherLoading ? '…' : '—'}
             </div>
           </div>
           <div className="p-2 rounded-lg border border-[var(--border-hairline)] text-center">
             <Cloud className="w-3.5 h-3.5 mx-auto text-[var(--text-muted)]" />
-            <div className="text-[10px] text-[var(--text-muted)] mt-1">{t.map.inspector.cloudLabel}</div>
+            <div className="text-3xs text-[var(--text-muted)] mt-1">{t.map.inspector.cloudLabel}</div>
             <div className="text-xs font-mono-num font-semibold mt-0.5">
               {weather?.cloud != null ? `${Math.round(weather.cloud)}%` : weatherLoading ? '…' : '—'}
             </div>

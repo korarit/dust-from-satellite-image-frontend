@@ -47,9 +47,9 @@ function AccuracyComparisonCard({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-xs font-semibold text-[var(--text-primary)]">{title}</div>
-          <div className="text-[11px] text-[var(--text-muted)] truncate">{subtitle}</div>
+          <div className="text-2xs text-[var(--text-muted)] truncate">{subtitle}</div>
         </div>
-        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-mono-num font-semibold shrink-0">
+        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-2xs font-mono-num font-semibold shrink-0">
           {badgeText}
         </span>
       </div>
@@ -59,7 +59,7 @@ function AccuracyComparisonCard({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="flex items-baseline gap-4">
               <div>
-                <div className="text-[11px] text-[var(--text-muted)]">{t.winRate.ai2StageLabel}</div>
+                <div className="text-2xs text-[var(--text-muted)]">{t.winRate.ai2StageLabel}</div>
                 <div className="flex items-baseline gap-0.5">
                   <span className="text-3xl sm:text-4xl font-bold font-mono-num tracking-tight text-[var(--accent)]">
                     {aiAccPct.toFixed(1)}%
@@ -70,7 +70,7 @@ function AccuracyComparisonCard({
               <div className="text-xs text-[var(--text-muted)] pb-1">vs</div>
 
               <div>
-                <div className="text-[11px] text-[var(--text-muted)]">GISTDA</div>
+                <div className="text-2xs text-[var(--text-muted)]">GISTDA</div>
                 <div className="flex items-baseline gap-0.5">
                   <span className="text-2xl sm:text-3xl font-bold font-mono-num tracking-tight text-[#E11D48]">
                     {gistdaAccPct.toFixed(1)}%
@@ -81,7 +81,7 @@ function AccuracyComparisonCard({
 
             {diffPct != null && (
               <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold font-mono-num ${
+                className={`px-2.5 py-1 rounded-full text-2xs font-semibold font-mono-num ${
                   aiBetter
                     ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                     : gistdaBetter
@@ -101,7 +101,7 @@ function AccuracyComparisonCard({
           {/* Horizontal Accuracy Bars (0-100%, higher = better) */}
           <div className="space-y-2 pt-1">
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-2xs">
                 <span className="font-medium text-[var(--text-primary)]">{t.winRate.ai2StageLabel}</span>
                 <span className="font-mono-num font-semibold text-[var(--accent)]">
                   {aiAccPct.toFixed(1)}%
@@ -116,7 +116,7 @@ function AccuracyComparisonCard({
             </div>
 
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-2xs">
                 <span className="font-medium text-[var(--text-secondary)]">GISTDA</span>
                 <span className="font-mono-num font-semibold text-[#E11D48]">
                   {gistdaAccPct.toFixed(1)}%
@@ -132,7 +132,7 @@ function AccuracyComparisonCard({
 
             {stage1AccPct != null && (
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-2xs">
                   <span className="text-[var(--text-muted)]">{t.winRate.ai1StageLabel}</span>
                   <span className="font-mono-num text-[var(--text-secondary)]">
                     {stage1AccPct.toFixed(1)}%
@@ -148,7 +148,7 @@ function AccuracyComparisonCard({
             )}
           </div>
 
-          <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+          <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2 text-2xs text-[var(--text-secondary)]">
             <span className="font-mono-num">
               {sampleLabel}
               {aiMae != null && gistdaMae != null
@@ -211,7 +211,7 @@ export function GistdaWinRateSection({ showValidationLink = false }: GistdaWinRa
 
         <div className="flex items-center gap-2">
           {gistdaLoading && gistdaProgress && (
-            <span className="px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[11px] font-mono-num text-[var(--text-secondary)]">
+            <span className="px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-2xs font-mono-num text-[var(--text-secondary)]">
               {t.winRate.fetchingStations} {gistdaProgress.completed}/{gistdaProgress.total}
             </span>
           )}
@@ -219,7 +219,7 @@ export function GistdaWinRateSection({ showValidationLink = false }: GistdaWinRa
             type="button"
             onClick={() => ensureGistdaBenchmark(true)}
             disabled={gistdaLoading}
-            className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${gistdaLoading ? 'animate-spin' : ''}`} />
             <span>{t.winRate.recheck}</span>
@@ -227,7 +227,7 @@ export function GistdaWinRateSection({ showValidationLink = false }: GistdaWinRa
           {showValidationLink && (
             <Link
               to="/validation"
-              className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] inline-flex items-center gap-1"
+              className="h-9 px-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] inline-flex items-center gap-1"
             >
               <span>{t.winRate.viewDetail}</span>
               <ArrowRight className="w-3.5 h-3.5" />

@@ -68,21 +68,21 @@ export function SciencePage() {
         axisPointer: { type: 'shadow' },
         backgroundColor: isDark ? '#161B22' : '#FFFFFF',
         borderColor: isDark ? '#2A313C' : '#E4E4DF',
-        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 12 },
+        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 16 },
         valueFormatter: (v) => `${Number(v).toFixed(3)} µg/m³`,
       },
-      grid: { left: 185, right: 42, top: 12, bottom: 26 },
+      grid: { left: 225, right: 54, top: 14, bottom: 32 },
       xAxis: {
         type: 'value',
         min: 0,
         max: 8.5,
-        axisLabel: { color: textCol, fontSize: 10 },
+        axisLabel: { color: textCol, fontSize: 13 },
         splitLine: { lineStyle: { color: gridCol } },
       },
       yAxis: {
         type: 'category',
         data: items.map((i) => i.label),
-        axisLabel: { color: textCol, fontSize: 11 },
+        axisLabel: { color: textCol, fontSize: 15 },
         axisLine: { show: false },
         axisTick: { show: false },
       },
@@ -90,7 +90,7 @@ export function SciencePage() {
         {
           name: 'OOT MAE',
           type: 'bar',
-          barWidth: 16,
+          barWidth: 18,
           data: items.map((i) => ({
             value: i.mae,
             itemStyle: { color: i.color, borderRadius: [0, 4, 4, 0] },
@@ -99,7 +99,7 @@ export function SciencePage() {
             show: true,
             position: 'right',
             color: textCol,
-            fontSize: 11,
+            fontSize: 15,
             formatter: (p) => `${Number(p.value).toFixed(3)}`,
           },
         },
@@ -127,13 +127,13 @@ export function SciencePage() {
         trigger: 'axis',
         backgroundColor: isDark ? '#161B22' : '#FFFFFF',
         borderColor: isDark ? '#2A313C' : '#E4E4DF',
-        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 12 },
+        textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 16 },
       },
-      grid: { left: 48, right: 20, top: 24, bottom: 32 },
+      grid: { left: 58, right: 22, top: 30, bottom: 38 },
       xAxis: {
         type: 'category',
         data: rows.map((r) => `${r.res}`),
-        axisLabel: { color: textCol, fontSize: 11 },
+        axisLabel: { color: textCol, fontSize: 15 },
         axisLine: { lineStyle: { color: gridCol } },
       },
       yAxis: {
@@ -141,14 +141,14 @@ export function SciencePage() {
         min: 5.8,
         max: 6.8,
         name: 'MAE (µg/m³)',
-        nameTextStyle: { color: textCol, fontSize: 10 },
-        axisLabel: { color: textCol, fontSize: 10 },
+        nameTextStyle: { color: textCol, fontSize: 13 },
+        axisLabel: { color: textCol, fontSize: 13 },
         splitLine: { lineStyle: { color: gridCol } },
       },
       series: [
         {
           type: 'bar',
-          barWidth: 32,
+          barWidth: 34,
           data: rows.map((r) => ({
             value: r.mae,
             itemStyle: {
@@ -160,7 +160,7 @@ export function SciencePage() {
             show: true,
             position: 'top',
             color: textCol,
-            fontSize: 11,
+            fontSize: 15,
             formatter: (p) => `${Number(p.value).toFixed(2)}`,
           },
         },
@@ -228,7 +228,7 @@ export function SciencePage() {
               <span className="text-xs font-mono-num font-semibold text-[#6366F1]">
                 STAGE 1 · PROD-4 ENSEMBLE
               </span>
-              <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+              <span className="text-2xs font-mono-num text-[var(--text-muted)]">
                 OOT MAE 5.908 · R² 0.7266
               </span>
             </div>
@@ -243,7 +243,7 @@ export function SciencePage() {
               <span className="text-xs font-mono-num font-semibold text-[var(--accent)]">
                 STAGE 2 · ONNX ASSIMILATOR
               </span>
-              <span className="text-[11px] font-mono-num text-[var(--accent)] font-semibold">
+              <span className="text-2xs font-mono-num text-[var(--accent)] font-semibold">
                 OOT MAE 4.345 · R² 0.8165
               </span>
             </div>
@@ -278,11 +278,11 @@ export function SciencePage() {
                           {Math.round(m.configured_weight * 100)}%
                         </span>
                       </div>
-                      <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                      <div className="text-2xs text-[var(--text-secondary)] font-mono-num">
                         {m.suite_subdir} · {m.routing}
                       </div>
                       {refMae != null && (
-                        <div className="text-[11px] text-[var(--text-muted)] font-mono-num">
+                        <div className="text-2xs text-[var(--text-muted)] font-mono-num">
                           Ref OOT MAE: {refMae.toFixed(3)} µg/m³
                         </div>
                       )}
@@ -296,18 +296,18 @@ export function SciencePage() {
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2 text-xs font-semibold">
                     <span>Stage-2 Topography-Aware Residual Assimilator</span>
-                    <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-[10px]">
+                    <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-3xs">
                       {modelsRegistry.stage2.enabled ? 'ACTIVE' : 'DISABLED'}
                     </span>
                   </div>
-                  <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                  <div className="text-2xs text-[var(--text-secondary)] font-mono-num">
                     K={modelsRegistry.stage2.k_neighbors ?? 10} neighbors · max_dist=
                     {modelsRegistry.stage2.max_dist_km ?? 200} km · grid min_excl=
                     {modelsRegistry.stage2.min_excl_km_grid ?? 0} km · Strict LOSO eval ≥{' '}
                     {modelsRegistry.stage2.min_excl_km_eval ?? 3} km
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-4 text-[11px] font-mono-num text-[var(--text-secondary)]">
+                <div className="flex flex-wrap items-center gap-4 text-2xs font-mono-num text-[var(--text-secondary)]">
                   {modelsRegistry.stage2.oot_mae_ref_2026_12_16 != null && (
                     <span>
                       OOT MAE:{' '}
@@ -344,13 +344,13 @@ export function SciencePage() {
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2">
           <h2 className="text-base font-semibold">{t.science.benchTitle}</h2>
           <p className="text-xs text-[var(--text-secondary)]">{t.science.benchHelper}</p>
-          <EChartBox option={modelEvolutionOption} height={270} />
+          <EChartBox option={modelEvolutionOption} height={300} />
         </div>
 
         <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 sm:p-5 space-y-2">
           <h2 className="text-base font-semibold">{t.science.resTitle}</h2>
           <p className="text-xs text-[var(--text-secondary)]">{t.science.resHelper}</p>
-          <EChartBox option={resolutionOption} height={270} />
+          <EChartBox option={resolutionOption} height={300} />
         </div>
       </section>
     </div>

@@ -659,7 +659,7 @@ export function LiveMapPage() {
               onClick={() =>
                 inspectGpsCoords(userLocation.lat, userLocation.lon, userLocation.accuracyM)
               }
-              className="absolute top-[134px] right-2.5 z-10 px-2.5 py-1.5 rounded-lg border border-[#2563EB]/40 bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm text-[11px] font-mono-num text-[var(--text-primary)] cursor-pointer hover:border-[#2563EB]"
+              className="absolute top-[134px] right-2.5 z-10 px-2.5 py-1.5 rounded-lg border border-[#2563EB]/40 bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm text-2xs font-mono-num text-[var(--text-primary)] cursor-pointer hover:border-[#2563EB]"
             >
               {userLocation.lat.toFixed(4)}°N, {userLocation.lon.toFixed(4)}°E
             </button>

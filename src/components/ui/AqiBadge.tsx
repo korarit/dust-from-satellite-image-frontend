@@ -20,7 +20,7 @@ export function AqiBadge({ pm25, showValue = false, compact = false }: AqiBadgeP
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap ${
-        compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+        compact ? 'px-2.5 py-0.5 text-2xs' : 'px-3 py-1 text-xs'
       }`}
       style={{ backgroundColor: bg, color: fg }}
     >

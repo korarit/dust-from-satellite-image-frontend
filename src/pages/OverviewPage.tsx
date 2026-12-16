@@ -214,7 +214,7 @@ function OverviewMapPreview() {
           <button
             type="button"
             onClick={() => setPreviewBasemap('osm')}
-            className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-2xs font-medium cursor-pointer ${
               previewBasemap === 'osm'
                 ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                 : 'text-[var(--text-secondary)]'
@@ -225,7 +225,7 @@ function OverviewMapPreview() {
           <button
             type="button"
             onClick={() => setPreviewBasemap('satellite')}
-            className={`px-2 py-1 rounded-md text-[11px] font-medium cursor-pointer ${
+            className={`px-2.5 py-1 rounded-md text-2xs font-medium cursor-pointer ${
               previewBasemap === 'satellite'
                 ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                 : 'text-[var(--text-secondary)]'
@@ -235,7 +235,7 @@ function OverviewMapPreview() {
           </button>
         </div>
         {manifest && (
-          <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-overlay)] text-[11px] font-mono-num">
+          <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-overlay)] text-2xs font-mono-num">
             {formatBangkokTime(manifest.grid_ts_utc, true)} ICT
           </div>
         )}
@@ -315,7 +315,7 @@ export function OverviewPage() {
                 </div>
                 <div className="space-y-1.5 text-left sm:text-right">
                   <AqiBadge pm25={kpis.mean} />
-                  <div className="text-xs text-[var(--text-secondary)] max-w-[260px]">
+                  <div className="text-xs text-[var(--text-secondary)] max-w-[320px]">
                     {locale === 'th' ? meanBand.adviceTh : meanBand.adviceEn}
                   </div>
                 </div>
@@ -323,23 +323,23 @@ export function OverviewPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-[var(--border-hairline)]">
                 <div className="p-3.5 sm:p-4">
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                  <div className="text-2xs text-[var(--text-muted)]">
                     {t.overview.nationalP95Label}
                   </div>
                   <div className="mt-1 text-lg font-semibold font-mono-num">
-                    {kpis.p95.toFixed(1)} <span className="text-[11px] font-normal text-[var(--text-muted)]">µg/m³</span>
+                    {kpis.p95.toFixed(1)} <span className="text-2xs font-normal text-[var(--text-muted)]">µg/m³</span>
                   </div>
                 </div>
                 <div className="p-3.5 sm:p-4">
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                  <div className="text-2xs text-[var(--text-muted)]">
                     {t.overview.nationalMaxLabel}
                   </div>
                   <div className="mt-1 text-lg font-semibold font-mono-num">
-                    {kpis.max.toFixed(1)} <span className="text-[11px] font-normal text-[var(--text-muted)]">µg/m³</span>
+                    {kpis.max.toFixed(1)} <span className="text-2xs font-normal text-[var(--text-muted)]">µg/m³</span>
                   </div>
                 </div>
                 <div className="p-3.5 sm:p-4">
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                  <div className="text-2xs text-[var(--text-muted)]">
                     {t.overview.highRiskPctLabel}
                   </div>
                   <div className="mt-1 text-lg font-semibold font-mono-num">
@@ -347,7 +347,7 @@ export function OverviewPage() {
                   </div>
                 </div>
                 <div className="p-3.5 sm:p-4">
-                  <div className="text-[11px] text-[var(--text-muted)]">
+                  <div className="text-2xs text-[var(--text-muted)]">
                     {t.overview.stationsCountLabel}
                   </div>
                   <div className="mt-1 text-lg font-semibold font-mono-num">
@@ -362,14 +362,14 @@ export function OverviewPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/map"
-              className="h-11 px-5 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity"
+              className="h-12 px-5 rounded-lg bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)] text-sm font-medium inline-flex items-center gap-2 hover:opacity-90 transition-opacity"
             >
               <span>{t.overview.ctaMap}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link
               to="/validation"
-              className="h-11 px-5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-medium inline-flex items-center hover:bg-[var(--bg-subtle)] transition-colors"
+              className="h-12 px-5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-medium inline-flex items-center hover:bg-[var(--bg-subtle)] transition-colors"
             >
               {t.overview.ctaValidation}
             </Link>
@@ -457,19 +457,19 @@ export function OverviewPage() {
                 </div>
                 <div className="grid grid-cols-4 gap-2 pt-1 text-xs">
                   <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">{t.overview.meanCol}</div>
+                    <div className="text-3xs text-[var(--text-muted)]">{t.overview.meanCol}</div>
                     <div className="font-mono-num font-semibold">{stats.mean.toFixed(1)}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">{t.overview.p95Col}</div>
+                    <div className="text-3xs text-[var(--text-muted)]">{t.overview.p95Col}</div>
                     <div className="font-mono-num">{stats.p95.toFixed(1)}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">{t.overview.maxCol}</div>
+                    <div className="text-3xs text-[var(--text-muted)]">{t.overview.maxCol}</div>
                     <div className="font-mono-num">{stats.max.toFixed(1)}</div>
                   </div>
                   <div>
-                    <div className="text-[10px] text-[var(--text-muted)]">{t.overview.riskCol}</div>
+                    <div className="text-3xs text-[var(--text-muted)]">{t.overview.riskCol}</div>
                     <div className="font-mono-num">{stats.pct_high_risk_gt_37_5.toFixed(1)}%</div>
                   </div>
                 </div>
