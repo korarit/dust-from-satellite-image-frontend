@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type * as echarts from 'echarts';
-import { Search } from 'lucide-react';
+import { ImageDown, Search } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -11,6 +11,7 @@ import { compareStation24hMae, compareStationAccuracy } from '../utils/accuracy'
 import { MODEL_DISPLAY_INFO, PCD_AQI_BANDS, REGION_META } from '../utils/aqi';
 import { EChartBox } from '../components/charts/EChartBox';
 import { AqiBadge } from '../components/ui/AqiBadge';
+import { SocialExportModal, type SocialCardBaseInput } from '../components/ui/SocialExportModal';
 
 export function ValidationPage() {
   const {
@@ -33,6 +34,7 @@ export function ValidationPage() {
   );
   const [gistdaData, setGistdaData] = useState<GistdaLocationData | null>(null);
   const [gistdaLoading, setGistdaLoading] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const stationsList = useMemo(() => stationsLatest?.stations ?? [], [stationsLatest]);
 
@@ -633,6 +635,15 @@ export function ValidationPage() {
                 <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
                   Air4Thai: {selectedObsHist?.ts.length ?? 0}h · AI: {selectedPredHist?.ts.length ?? 0}h
                 </span>
+                <button
+                  type="button"
+                  onClick={() => setExportOpen(true)}
+                  title={t.exportCard.btnTitle}
+                  className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  <ImageDown className="w-3.5 h-3.5 text-[var(--accent)]" />
+                  <span>{t.exportCard.btnLabel}</span>
+                </button>
               </div>
             </div>
 
@@ -694,6 +705,75 @@ export function ValidationPage() {
           <p className="text-xs text-[var(--text-muted)]">{t.validation.noPredHistoryYet}</p>
         )}
       </section>
+
+      {selectedStation && exportOpen && (
+        <SocialExportModal
+          open={exportOpen}
+          onClose={() => setExportOpen(false)}
+          activeTsUtc={manifest?.grid_ts_utc}
+          fileSlug={`station-${selectedStation.station_id}`}
+          cardBase={(() => {
+            const obsVal = selectedStation.observed?.pm25 ?? null;
+            const predVal = selectedStation.predicted?.ensemble?.p50 ?? null;
+            const stage1Val =
+              selectedStation.predicted?.models?.stage1_ensemble?.p50 ?? null;
+            const ts = manifest?.grid_ts_utc ?? selectedStation.observed?.timestamp_utc ?? null;
+            const isNight = (() => {
+              if (ts) {
+                const d = new Date(ts);
+                if (!Number.isNaN(d.getTime())) {
+                  const h = (d.getUTCHours() + 7) % 24;
+                  return h < 6 || h >= 18;
+                }
+              }
+              return (manifest?.cqr_calibration?.regime || manifest?.regime_used || '').includes('night');
+            })();
+            const mRows = [
+              ...(predVal != null ? [{ key: 'ensemble', val: predVal }] : []),
+              ...(stage1Val != null ? [{ key: 'stage1_ensemble', val: stage1Val }] : []),
+              ...(['ir_pinball', 'ir_hybrid', 'temporal_ir_net', 'st_sat_gnn'] as const)
+                .map((k) => ({ key: k, val: selectedStation.predicted?.models?.[k]?.p50 ?? null }))
+                .filter((r): r is { key: 'ir_pinball' | 'ir_hybrid' | 'temporal_ir_net' | 'st_sat_gnn'; val: number } => r.val != null),
+            ];
+            const base: SocialCardBaseInput = {
+              kind: 'station',
+              lat: selectedStation.lat,
+              lon: selectedStation.lon,
+              eyebrow: `${t.map.inspector.titleStation} · ${selectedStation.station_id}`,
+              title: locale === 'th' ? selectedStation.name_th : selectedStation.name_en,
+              subtitle: `${locale === 'th' ? selectedStation.area_th : selectedStation.area_en} · ${
+                locale === 'th'
+                  ? REGION_META[selectedStation.region].nameTh
+                  : REGION_META[selectedStation.region].nameEn
+              }`,
+              pm25Headline: obsVal ?? predVal,
+              headlineLabel:
+                obsVal != null
+                  ? t.map.inspector.observedLabel
+                  : t.map.inspector.predictedLabel,
+              obsPm25: obsVal,
+              predP50: predVal,
+              predP10: selectedStation.predicted?.ensemble?.p10 ?? null,
+              predP90: selectedStation.predicted?.ensemble?.p90 ?? null,
+              stage1P50: stage1Val,
+              gistdaPm25: gistdaData?.latestPm25 ?? null,
+              activeStage: 'stage2',
+              timestampLabel: `${formatBangkokTime(ts, true)} ICT`,
+              isNight,
+              modelRows: mRows.map((m) => ({
+                label: MODEL_DISPLAY_INFO[m.key]
+                  ? locale === 'th'
+                    ? MODEL_DISPLAY_INFO[m.key].labelTh
+                    : MODEL_DISPLAY_INFO[m.key].labelEn
+                  : m.key,
+                value: m.val,
+              })),
+              locale,
+            };
+            return base;
+          })()}
+        />
+      )}
 
       {/* Live 7-Day Model Arena */}
       {evalRows.length > 0 && (

@@ -97,6 +97,10 @@ function interpColor(val: number, stops: ColorStop[]): [number, number, number, 
   return last.rgba;
 }
 
+export function getPm25Rgba(val: number): [number, number, number, number] {
+  return interpColor(val, PM25_STOPS);
+}
+
 const COLOR_LUT_SIZE = 1024;
 const COLOR_LUT_LAST = COLOR_LUT_SIZE - 1;
 const IS_LITTLE_ENDIAN =

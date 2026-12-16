@@ -686,6 +686,7 @@ export function LiveMapPage() {
             target={inspected}
             activeTsUtc={activeTsUtc}
             activeStage={activeStage}
+            activePack={effectivePack}
             onSelectStation={(st) => inspectStation(st, true)}
             onClose={() => setInspected(null)}
           />

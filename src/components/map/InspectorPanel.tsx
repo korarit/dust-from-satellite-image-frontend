@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Cloud, Compass, Navigation, Wind, X } from 'lucide-react';
+import { ArrowUpRight, Cloud, Compass, ImageDown, Navigation, Wind, X } from 'lucide-react';
+import { useData } from '../../contexts/DataContext';
 import { useI18n } from '../../contexts/I18nContext';
 import {
   fetchGistdaByLocation,
@@ -11,11 +12,12 @@ import {
   fetchOpenMeteoWeather,
   type OpenMeteoWeatherSnapshot,
 } from '../../services/openMeteoClient';
-import type { StationLatestRecord } from '../../types/r2';
+import type { DecodedGridPack, StationLatestRecord } from '../../types/r2';
 import { compareStationAccuracy } from '../../utils/accuracy';
 import { getAqiBand, MODEL_DISPLAY_INFO, REGION_META } from '../../utils/aqi';
 import type { InferenceStage } from '../../utils/gridRenderer';
 import { AqiBadge } from '../ui/AqiBadge';
+import { SocialExportModal, type SocialCardBaseInput } from '../ui/SocialExportModal';
 
 export interface InspectedLocation {
   kind: 'grid' | 'station';
@@ -37,6 +39,7 @@ interface InspectorPanelProps {
   target: InspectedLocation | null;
   activeTsUtc?: string | null;
   activeStage?: InferenceStage;
+  activePack?: DecodedGridPack | null;
   onSelectStation?: (st: StationLatestRecord) => void;
   onClose: () => void;
 }
@@ -45,15 +48,22 @@ export function InspectorPanel({
   target,
   activeTsUtc,
   activeStage = 'stage2',
+  activePack,
   onSelectStation,
   onClose,
 }: InspectorPanelProps) {
+  const { manifest } = useData();
   const { locale, t, formatBangkokTime } = useI18n();
   const navigate = useNavigate();
   const [weather, setWeather] = useState<OpenMeteoWeatherSnapshot | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [gistda, setGistda] = useState<GistdaLocationData | null>(null);
   const [gistdaLoading, setGistdaLoading] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  useEffect(() => {
+    setExportOpen(false);
+  }, [target]);
 
   const targetLat = target?.lat;
   const targetLon = target?.lon;
@@ -151,7 +161,86 @@ export function InspectorPanel({
 
   const maxModelVal = Math.max(40, ...modelRows.map((m) => m.val ?? 0), predP50 ?? 0);
 
+  const effectiveTs = activeTsUtc ?? manifest?.grid_ts_utc ?? null;
+  const isNight = (() => {
+    if (effectiveTs) {
+      const d = new Date(effectiveTs);
+      if (!Number.isNaN(d.getTime())) {
+        const bkkHour = (d.getUTCHours() + 7) % 24;
+        return bkkHour < 6 || bkkHour >= 18;
+      }
+    }
+    return (manifest?.cqr_calibration?.regime || manifest?.regime_used || '').includes('night');
+  })();
+
+  const socialCardBase: SocialCardBaseInput | null = exportOpen
+    ? {
+        kind: isStation ? 'station' : 'grid',
+        isGps: target.isGps,
+        lat: target.lat,
+        lon: target.lon,
+        row: target.row,
+        col: target.col,
+        eyebrow: isStation
+          ? `${t.map.inspector.titleStation} · ${st!.station_id}`
+          : target.isGps
+            ? t.map.inspector.titleGps
+            : t.map.inspector.titleGrid,
+        title: isStation
+          ? locale === 'th'
+            ? st!.name_th
+            : st!.name_en
+          : `${target.lat.toFixed(target.isGps ? 4 : 3)}°N, ${target.lon.toFixed(target.isGps ? 4 : 3)}°E`,
+        subtitle: isStation
+          ? `${locale === 'th' ? st!.area_th : st!.area_en} · ${
+              locale === 'th' ? REGION_META[st!.region].nameTh : REGION_META[st!.region].nameEn
+            }`
+          : target.nearestStation
+            ? `${t.map.gpsNearestStation}: ${
+                locale === 'th'
+                  ? target.nearestStation.station.name_th
+                  : target.nearestStation.station.name_en
+              } (${target.nearestStation.distKm.toFixed(1)} ${t.map.gpsAwayKm})`
+            : `${t.map.inspector.gridCellLabel} (${target.row ?? '—'}, ${target.col ?? '—'})`,
+        pm25Headline: headlineVal,
+        headlineLabel:
+          isStation && obsPm25 != null
+            ? t.map.inspector.observedLabel
+            : t.map.inspector.predictedLabel,
+        obsPm25,
+        predP50,
+        predP10,
+        predP90,
+        stage1P50,
+        gistdaPm25,
+        activeStage,
+        timestampLabel: `${formatBangkokTime(effectiveTs, true)} ICT`,
+        isNight,
+        nearestStationName: target.nearestStation
+          ? locale === 'th'
+            ? target.nearestStation.station.name_th
+            : target.nearestStation.station.name_en
+          : undefined,
+        nearestStationDistKm: target.nearestStation?.distKm,
+        modelRows: modelRows.map((m) => ({
+          label: MODEL_DISPLAY_INFO[m.key]
+            ? locale === 'th'
+              ? MODEL_DISPLAY_INFO[m.key].labelTh
+              : MODEL_DISPLAY_INFO[m.key].labelEn
+            : m.key,
+          value: m.val as number,
+        })),
+        cellValues: target.cellValues,
+        locale,
+      }
+    : null;
+
+  const fileSlug = isStation
+    ? `station-${st!.station_id}`
+    : `${target.isGps ? 'gps' : 'cell'}-${target.lat.toFixed(2)}-${target.lon.toFixed(2)}`;
+
   return (
+    <>
     <aside
       className="absolute z-30 bottom-0 md:bottom-auto md:top-3 md:right-3 inset-x-0 md:inset-x-auto md:w-[360px] max-h-[65%] md:max-h-[calc(100%-24px)] bg-[var(--bg-surface)] border-t md:border border-[var(--border-hairline)] rounded-t-2xl md:rounded-xl shadow-lg flex flex-col overflow-hidden"
       aria-label="Location inspector"
@@ -197,14 +286,26 @@ export function InspectorPanel({
                   : ''}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t.map.inspector.close}
-          className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setExportOpen(true)}
+            title={t.exportCard.btnTitle}
+            aria-label={t.exportCard.btnTitle}
+            className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] hover:bg-[var(--bg-subtle)] flex items-center gap-1.5 text-xs font-medium text-[var(--text-primary)] cursor-pointer transition-colors"
+          >
+            <ImageDown className="w-3.5 h-3.5 text-[var(--accent)]" />
+            <span>{t.exportCard.btnLabel}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.map.inspector.close}
+            className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Body */}
@@ -532,5 +633,16 @@ export function InspectorPanel({
         )}
       </div>
     </aside>
+
+    <SocialExportModal
+      open={exportOpen}
+      onClose={() => setExportOpen(false)}
+      cardBase={socialCardBase}
+      weather={weather}
+      activeTsUtc={effectiveTs}
+      gridPackOverride={activePack}
+      fileSlug={fileSlug}
+    />
+    </>
   );
 }
