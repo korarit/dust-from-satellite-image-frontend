@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Cloud, Compass, Wind, X } from 'lucide-react';
+import { ArrowUpRight, Cloud, Compass, Navigation, Wind, X } from 'lucide-react';
 import { useI18n } from '../../contexts/I18nContext';
 import {
   fetchGistdaByLocation,
@@ -14,6 +14,7 @@ import {
 import type { StationLatestRecord } from '../../types/r2';
 import { compareStationAccuracy } from '../../utils/accuracy';
 import { getAqiBand, MODEL_DISPLAY_INFO, REGION_META } from '../../utils/aqi';
+import type { InferenceStage } from '../../utils/gridRenderer';
 import { AqiBadge } from '../ui/AqiBadge';
 
 export interface InspectedLocation {
@@ -24,15 +25,29 @@ export interface InspectedLocation {
   col?: number;
   cellValues?: Record<string, number | null>;
   station?: StationLatestRecord;
+  isGps?: boolean;
+  accuracyM?: number;
+  nearestStation?: {
+    station: StationLatestRecord;
+    distKm: number;
+  };
 }
 
 interface InspectorPanelProps {
   target: InspectedLocation | null;
   activeTsUtc?: string | null;
+  activeStage?: InferenceStage;
+  onSelectStation?: (st: StationLatestRecord) => void;
   onClose: () => void;
 }
 
-export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelProps) {
+export function InspectorPanel({
+  target,
+  activeTsUtc,
+  activeStage = 'stage2',
+  onSelectStation,
+  onClose,
+}: InspectorPanelProps) {
   const { locale, t, formatBangkokTime } = useI18n();
   const navigate = useNavigate();
   const [weather, setWeather] = useState<OpenMeteoWeatherSnapshot | null>(null);
@@ -89,15 +104,30 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
   const isStation = target.kind === 'station' && target.station;
   const st = target.station;
 
-  const predP50 = isStation
+  const stage2P50 = isStation
     ? st?.predicted?.ensemble?.p50 ?? null
     : target.cellValues?.ensemble_p50 ?? null;
-  const predP10 = isStation
+  const stage2P10 = isStation
     ? st?.predicted?.ensemble?.p10 ?? null
     : target.cellValues?.ensemble_p10 ?? null;
-  const predP90 = isStation
+  const stage2P90 = isStation
     ? st?.predicted?.ensemble?.p90 ?? null
     : target.cellValues?.ensemble_p90 ?? null;
+
+  const stage1P50 = isStation
+    ? st?.predicted?.models?.stage1_ensemble?.p50 ?? null
+    : target.cellValues?.stage1_ensemble_p50 ?? null;
+  const stage1P10 = isStation
+    ? st?.predicted?.models?.stage1_ensemble?.p10 ?? null
+    : target.cellValues?.stage1_ensemble_p10 ?? null;
+  const stage1P90 = isStation
+    ? st?.predicted?.models?.stage1_ensemble?.p90 ?? null
+    : target.cellValues?.stage1_ensemble_p90 ?? null;
+
+  const useStage1 = activeStage === 'stage1' && stage1P50 != null;
+  const predP50 = useStage1 ? stage1P50 : stage2P50;
+  const predP10 = useStage1 ? stage1P10 : stage2P10;
+  const predP90 = useStage1 ? stage1P90 : stage2P90;
   const obsPm25 = isStation ? st?.observed?.pm25 ?? null : null;
 
   const headlineVal = obsPm25 ?? predP50;
@@ -111,6 +141,8 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
     : null;
 
   const modelRows = [
+    ...(stage2P50 != null ? [{ key: 'ensemble', val: stage2P50 }] : []),
+    ...(stage1P50 != null ? [{ key: 'stage1_ensemble', val: stage1P50 }] : []),
     { key: 'ir_pinball', val: isStation ? st?.predicted?.models?.ir_pinball?.p50 : target.cellValues?.ir_pinball_p50 },
     { key: 'ir_hybrid', val: isStation ? st?.predicted?.models?.ir_hybrid?.p50 : target.cellValues?.ir_hybrid_p50 },
     { key: 'temporal_ir_net', val: isStation ? st?.predicted?.models?.temporal_ir_net?.p50 : target.cellValues?.temporal_ir_net_p50 },
@@ -132,24 +164,37 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
       {/* Header */}
       <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            {isStation ? t.map.inspector.titleStation : t.map.inspector.titleGrid}
+          <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)] flex items-center gap-1.5">
+            {target.isGps && <Navigation className="w-3 h-3 text-[#2563EB]" />}
+            <span>
+              {isStation
+                ? t.map.inspector.titleStation
+                : target.isGps
+                  ? t.map.inspector.titleGps
+                  : t.map.inspector.titleGrid}
+            </span>
           </div>
-          <h3 className="text-base font-semibold text-[var(--text-primary)] truncate mt-0.5">
+          <h3 className="text-base font-semibold text-[var(--text-primary)] truncate mt-0.5 font-mono-num">
             {isStation
               ? locale === 'th'
                 ? st?.name_th
                 : st?.name_en
-              : `${target.lat.toFixed(3)}°N, ${target.lon.toFixed(3)}°E`}
+              : `${target.lat.toFixed(target.isGps ? 5 : 3)}°N, ${target.lon.toFixed(target.isGps ? 5 : 3)}°E`}
           </h3>
           <div className="text-xs text-[var(--text-secondary)] truncate">
             {isStation
               ? `${locale === 'th' ? st?.area_th : st?.area_en} · ${
                   locale === 'th' ? REGION_META[st!.region].nameTh : REGION_META[st!.region].nameEn
                 }`
-              : target.row != null && target.col != null
-                ? `${t.map.inspector.gridCellLabel} (${target.row}, ${target.col})`
-                : ''}
+              : target.isGps && target.accuracyM != null
+                ? `${t.map.gpsAccuracy} ±${Math.round(target.accuracyM)} m${
+                    target.row != null && target.col != null
+                      ? ` · (${target.row}, ${target.col})`
+                      : ''
+                  }`
+                : target.row != null && target.col != null
+                  ? `${t.map.inspector.gridCellLabel} (${target.row}, ${target.col})`
+                  : ''}
           </div>
         </div>
         <button
@@ -185,8 +230,11 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
             </div>
 
             <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                {t.map.inspector.predictedLabel}
+              <div className="flex items-center justify-between gap-1 text-[11px] text-[var(--text-secondary)]">
+                <span>{t.map.inspector.predictedLabel}</span>
+                <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-[10px] font-semibold">
+                  {useStage1 ? '1-Stage' : '2-Stage'}
+                </span>
               </div>
               <div className="mt-1 flex items-baseline gap-1">
                 <span className="text-2xl font-bold font-mono-num text-[var(--accent)]">
@@ -199,11 +247,21 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
                   {predP10.toFixed(0)}–{predP90.toFixed(0)} µg/m³
                 </div>
               )}
+              {stage1P50 != null && stage2P50 != null && (
+                <div className="text-[11px] text-[var(--text-secondary)] mt-1 font-mono-num">
+                  {useStage1 ? '2-Stage' : '1-Stage'}: {(useStage1 ? stage2P50 : stage1P50).toFixed(1)} µg/m³
+                </div>
+              )}
             </div>
           </div>
         ) : (
           <div className="p-3.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)]">
-            <div className="text-xs text-[var(--text-secondary)]">{t.map.inspector.predictedLabel}</div>
+            <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+              <span>{t.map.inspector.predictedLabel}</span>
+              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] font-mono-num text-[10px] font-semibold">
+                {useStage1 ? '1-Stage' : '2-Stage'}
+              </span>
+            </div>
             <div className="mt-1.5 flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-1.5">
                 <span className="text-3xl font-bold font-mono-num">
@@ -220,6 +278,51 @@ export function InspectorPanel({ target, activeTsUtc, onClose }: InspectorPanelP
                   {predP10.toFixed(1)} – {predP90.toFixed(1)} µg/m³
                 </span>
               </div>
+            )}
+            {stage1P50 != null && stage2P50 != null && (
+              <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)]">
+                <span>
+                  2-Stage: <strong className="text-[var(--text-primary)]">{stage2P50.toFixed(1)}</strong> ·
+                  1-Stage: <strong className="text-[var(--text-primary)]">{stage1P50.toFixed(1)}</strong>
+                </span>
+                <span>
+                  Δ {stage2P50 - stage1P50 >= 0 ? '+' : ''}
+                  {(stage2P50 - stage1P50).toFixed(1)}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Nearest Air4Thai Station shortcut when viewing GPS / Grid */}
+        {!isStation && target.nearestStation && (
+          <div className="p-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] flex items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <div className="text-[11px] text-[var(--text-muted)]">
+                {t.map.gpsNearestStation} ·{' '}
+                <span className="font-mono-num">
+                  {target.nearestStation.distKm.toFixed(1)} {t.map.gpsAwayKm}
+                </span>
+              </div>
+              <div className="text-xs font-semibold text-[var(--text-primary)] truncate mt-0.5">
+                {locale === 'th'
+                  ? target.nearestStation.station.name_th
+                  : target.nearestStation.station.name_en}
+              </div>
+              {target.nearestStation.station.observed?.pm25 != null && (
+                <div className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+                  Air4Thai: {target.nearestStation.station.observed.pm25.toFixed(1)} µg/m³
+                </div>
+              )}
+            </div>
+            {onSelectStation && (
+              <button
+                type="button"
+                onClick={() => onSelectStation(target.nearestStation!.station)}
+                className="h-8 px-2.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-medium text-[var(--accent)] shrink-0 cursor-pointer"
+              >
+                {t.map.gpsViewStation}
+              </button>
             )}
           </div>
         )}

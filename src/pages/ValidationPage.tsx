@@ -143,15 +143,38 @@ export function ValidationPage() {
     }
     const ensData = breakGaps(ensRaw);
 
+    const s1Raw: [number, number][] = [];
+    if (predRec?.models?.stage1_ensemble) {
+      for (let i = 0; i < predRec.ts.length; i++) {
+        const val = predRec.models.stage1_ensemble[i];
+        if (val != null && Number.isFinite(val)) {
+          s1Raw.push([predRec.ts[i] * 1000, val]);
+        }
+      }
+    }
+    const s1Data = breakGaps(s1Raw);
+
     const gistdaRaw: [number, number][] = (gistdaData?.history24h ?? []).map((pt) => [
       pt.tsMs,
       pt.pm25,
     ]);
     const gistdaSeriesData = breakGaps(gistdaRaw);
 
+    const obsName = locale === 'th' ? 'ค่าจริง (Air4Thai)' : 'Observed (Air4Thai)';
+    const ensName = 'AI 2-Stage (Ensemble)';
+    const s1Name = locale === 'th' ? 'AI 1-Stage (ดาวเทียมล้วน)' : 'AI 1-Stage (Prod-4)';
+    const gistdaName = locale === 'th' ? 'GISTDA (24 ชม.)' : 'GISTDA (24h)';
+
+    const legendSelected: Record<string, boolean> = {
+      [obsName]: true,
+      [ensName]: true,
+      [gistdaName]: true,
+      [s1Name]: false,
+    };
+
     const series: echarts.SeriesOption[] = [
       {
-        name: locale === 'th' ? 'ค่าจริง (Air4Thai)' : 'Observed (Air4Thai)',
+        name: obsName,
         type: 'line',
         data: obsSeriesData,
         smooth: 0.2,
@@ -167,7 +190,7 @@ export function ValidationPage() {
         },
       },
       {
-        name: locale === 'th' ? 'AI ทำนาย (Ensemble)' : 'Predicted (Ensemble)',
+        name: ensName,
         type: 'line',
         data: ensData,
         smooth: 0.2,
@@ -177,9 +200,21 @@ export function ValidationPage() {
       },
     ];
 
+    if (s1Data.length > 0) {
+      series.push({
+        name: s1Name,
+        type: 'line',
+        data: s1Data,
+        smooth: 0.2,
+        showSymbol: false,
+        lineStyle: { width: 1.8, type: 'dashed', color: '#6366F1' },
+        itemStyle: { color: '#6366F1' },
+      });
+    }
+
     if (gistdaSeriesData.length > 0) {
       series.push({
-        name: locale === 'th' ? 'GISTDA (24 ชม.)' : 'GISTDA (24h)',
+        name: gistdaName,
         type: 'line',
         data: gistdaSeriesData,
         smooth: 0.2,
@@ -198,6 +233,7 @@ export function ValidationPage() {
         st_sat_gnn: '#EC4899',
       };
       for (const mKey of ['ir_pinball', 'ir_hybrid', 'temporal_ir_net', 'st_sat_gnn']) {
+        legendSelected[mKey] = false;
         const arr = predRec.models[mKey];
         if (!arr) continue;
         const pts: [number, number][] = [];
@@ -221,18 +257,22 @@ export function ValidationPage() {
     return {
       tooltip: {
         trigger: 'axis',
+        confine: true,
         backgroundColor: isDark ? '#161B22' : '#FFFFFF',
         borderColor: isDark ? '#2A313C' : '#E4E4DF',
         textStyle: { color: isDark ? '#F0F2F5' : '#141413', fontSize: 12 },
       },
       legend: {
+        type: 'scroll',
         bottom: 0,
+        selected: legendSelected,
+        pageIconSize: 12,
         textStyle: { color: textCol, fontSize: 11 },
       },
-      grid: { left: 42, right: 18, top: 18, bottom: 48 },
+      grid: { left: 38, right: 12, top: 22, bottom: 40 },
       xAxis: {
         type: 'time',
-        axisLabel: { color: textCol, fontSize: 10 },
+        axisLabel: { color: textCol, fontSize: 10, hideOverlap: true },
         axisLine: { lineStyle: { color: gridCol } },
         splitLine: { show: false },
       },
@@ -405,7 +445,14 @@ export function ValidationPage() {
 
   const evalMap = stationsHistory7d?.model_eval_7d ?? {};
   const ensembleEval = evalMap.ensemble;
-  const modelOrder = ['ensemble', 'ir_pinball', 'ir_hybrid', 'temporal_ir_net', 'st_sat_gnn'];
+  const modelOrder = [
+    'ensemble',
+    'stage1_ensemble',
+    'ir_pinball',
+    'ir_hybrid',
+    'temporal_ir_net',
+    'st_sat_gnn',
+  ];
   const evalRows = modelOrder
     .filter((k) => evalMap[k])
     .map((k) => ({ key: k, metrics: evalMap[k] }));
@@ -674,7 +721,7 @@ export function ValidationPage() {
                 {evalRows.map(({ key, metrics }) => {
                   const info = MODEL_DISPLAY_INFO[key];
                   const weight =
-                    key === 'ensemble'
+                    key === 'ensemble' || key === 'stage1_ensemble'
                       ? 1.0
                       : manifest?.active_model_weights?.[key] ?? null;
                   return (

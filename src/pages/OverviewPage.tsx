@@ -9,6 +9,7 @@ import { resolveArtifactUrl } from '../services/r2Client';
 import type { RegionKey } from '../types/r2';
 import { getAqiBand, REGION_META } from '../utils/aqi';
 import { AqiBadge } from '../components/ui/AqiBadge';
+import { GistdaWinRateSection } from '../components/ui/GistdaWinRateSection';
 
 function OverviewMapPreview() {
   const { manifest, stationsLatest } = useData();
@@ -343,6 +344,9 @@ export function OverviewPage() {
           <OverviewMapPreview />
         </div>
       </section>
+
+      {/* Live Win Rate vs. GISTDA (Current + 24h Station-Hours) */}
+      <GistdaWinRateSection showValidationLink />
 
       {/* Regional Breakdown Section */}
       {regionEntries.length > 0 && (

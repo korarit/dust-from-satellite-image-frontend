@@ -120,10 +120,16 @@ export const MODEL_DISPLAY_INFO: Record<
   { labelEn: string; labelTh: string; roleEn: string; roleTh: string }
 > = {
   ensemble: {
-    labelEn: 'Ensemble (4 Models)',
-    labelTh: 'ค่าเฉลี่ยรวม 4 โมเดล',
-    roleEn: 'Weighted multi-model consensus with CQR uncertainty',
-    roleTh: 'ผสานจุดเด่นทั้ง 4 โมเดล พร้อมช่วงค่าที่เป็นไปได้',
+    labelEn: '2-Stage Ensemble (Spatial Assimilation)',
+    labelTh: '2-Stage Ensemble (ปรับแก้เชิงพื้นที่)',
+    roleEn: 'Prod-4 satellite prior + Stage-2 topography-aware residual assimilation with CQR',
+    roleTh: 'ผสานดาวเทียม 4 โมเดล + Stage-2 ปรับแก้ตามสถานีรอบข้างและภูมิประเทศ พร้อม CQR',
+  },
+  stage1_ensemble: {
+    labelEn: '1-Stage Ensemble (Prod-4 Satellite)',
+    labelTh: '1-Stage Ensemble (ดาวเทียมล้วน 4 โมเดล)',
+    roleEn: 'Pure satellite + ECMWF + FIRMS prior before Stage-2 station assimilation',
+    roleTh: 'ค่าพยากรณ์จากดาวเทียมและอากาศล้วน ก่อนปรับแก้เชิงพื้นที่ Stage-2',
   },
   ir_pinball: {
     labelEn: 'IR-Pinball Net',

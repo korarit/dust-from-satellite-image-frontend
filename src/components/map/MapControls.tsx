@@ -1,8 +1,15 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, Layers, Pause, Play } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp, Layers, MapPin, Pause, Play, Search } from 'lucide-react';
 import { useI18n } from '../../contexts/I18nContext';
-import type { HistoryGridEntry } from '../../types/r2';
-import type { MapLayerId } from '../../utils/gridRenderer';
+import type { HistoryGridEntry, StationLatestRecord } from '../../types/r2';
+import { getAqiBand } from '../../utils/aqi';
+import { haversineKm } from '../../utils/geo';
+import {
+  getStageForLayer,
+  isUncertaintyLayer,
+  type InferenceStage,
+  type MapLayerId,
+} from '../../utils/gridRenderer';
 
 export type BasemapMode = 'osm' | 'satellite';
 
@@ -11,8 +18,13 @@ interface MapControlsProps {
   onSelectBasemap: (mode: BasemapMode) => void;
   activeLayer: MapLayerId;
   onSelectLayer: (id: MapLayerId) => void;
+  hasStage1Layer: boolean;
+  hasStage1Quantiles: boolean;
   showStations: boolean;
   onToggleStations: () => void;
+  stations: StationLatestRecord[];
+  onSelectStation: (st: StationLatestRecord) => void;
+  userLocation: { lat: number; lon: number } | null;
   opacity: number;
   onChangeOpacity: (v: number) => void;
   gridReady: boolean;
@@ -25,7 +37,12 @@ interface MapControlsProps {
   isHistoryFallbackToEnsemble: boolean;
 }
 
-const BASIC_LAYERS: MapLayerId[] = ['ensemble_p50', 'ensemble_uncertainty'];
+const BASIC_LAYERS: MapLayerId[] = [
+  'ensemble_p50',
+  'stage1_ensemble_p50',
+  'ensemble_uncertainty',
+  'stage1_ensemble_uncertainty',
+];
 const MODEL_LAYERS: MapLayerId[] = [
   'ir_pinball_p50',
   'ir_hybrid_p50',
@@ -39,8 +56,13 @@ export function MapControls({
   onSelectBasemap,
   activeLayer,
   onSelectLayer,
+  hasStage1Layer,
+  hasStage1Quantiles,
   showStations,
   onToggleStations,
+  stations,
+  onSelectStation,
+  userLocation,
   opacity,
   onChangeOpacity,
   gridReady,
@@ -52,22 +74,69 @@ export function MapControls({
   onTogglePlay,
   isHistoryFallbackToEnsemble,
 }: MapControlsProps) {
-  const { t, formatBangkokTime } = useI18n();
+  const { locale, t, formatBangkokTime } = useI18n();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [stationSearchOpen, setStationSearchOpen] = useState(false);
+  const [stationQuery, setStationQuery] = useState('');
+
+  const filteredStations = useMemo(() => {
+    const q = stationQuery.trim().toLowerCase();
+    const list = stations
+      .filter((s) => {
+        if (!q) return true;
+        return (
+          s.station_id.toLowerCase().includes(q) ||
+          s.name_th.toLowerCase().includes(q) ||
+          s.name_en.toLowerCase().includes(q) ||
+          s.area_th.toLowerCase().includes(q) ||
+          s.area_en.toLowerCase().includes(q)
+        );
+      })
+      .map((s) => ({
+        station: s,
+        distKm: userLocation ? haversineKm(userLocation.lat, userLocation.lon, s.lat, s.lon) : null,
+      }));
+    if (userLocation) {
+      list.sort((a, b) => (a.distKm ?? 1e9) - (b.distKm ?? 1e9));
+    }
+    return list.slice(0, 60);
+  }, [stations, stationQuery, userLocation]);
 
   const layerLabel = t.map.layers[activeLayer]?.label ?? activeLayer;
   const activeEntry = historyEntries[selectedHistoryIdx];
   const isLatest = selectedHistoryIdx === historyEntries.length - 1;
+  const activeStage = getStageForLayer(activeLayer);
+  const isStagePrimaryActive =
+    activeLayer === 'ensemble_p50' ||
+    activeLayer === 'ensemble_uncertainty' ||
+    activeLayer === 'stage1_ensemble_p50' ||
+    activeLayer === 'stage1_ensemble_uncertainty';
+
+  const handleStageSwitch = (stage: InferenceStage) => {
+    const wantUncertainty = isUncertaintyLayer(activeLayer);
+    if (stage === 'stage1') {
+      if (wantUncertainty && hasStage1Quantiles) {
+        onSelectLayer('stage1_ensemble_uncertainty');
+      } else {
+        onSelectLayer('stage1_ensemble_p50');
+      }
+    } else {
+      onSelectLayer(wantUncertainty ? 'ensemble_uncertainty' : 'ensemble_p50');
+    }
+  };
 
   return (
     <>
-      {/* Top-Left Compact Layer Trigger + Basemap Switcher */}
-      <div className="absolute top-3 left-3 z-20 max-w-[calc(100vw-68px)] sm:max-w-[540px]">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Top-Left Compact Layer Trigger + Stage Switcher + Station Picker + Basemap Switcher */}
+      <div className="absolute top-3 left-3 z-20 max-w-[calc(100vw-64px)] sm:max-w-[760px]">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             type="button"
-            onClick={() => setPanelOpen((o) => !o)}
-            className="h-10 px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-primary)] cursor-pointer max-w-[230px] sm:max-w-[300px]"
+            onClick={() => {
+              setStationSearchOpen(false);
+              setPanelOpen((o) => !o);
+            }}
+            className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-medium text-[var(--text-primary)] cursor-pointer max-w-[185px] sm:max-w-[270px]"
           >
             <Layers className="w-4 h-4 text-[var(--accent)] shrink-0" />
             <span className="truncate">{layerLabel}</span>
@@ -78,16 +147,70 @@ export function MapControls({
             )}
           </button>
 
+          {/* 2-Stage / 1-Stage Quick Toggle */}
+          {hasStage1Layer && (
+            <div
+              className="h-9 sm:h-10 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 sm:gap-1"
+              role="group"
+              aria-label={t.map.stageToggle.label}
+              title={t.map.stageToggle.tooltip}
+            >
+              <button
+                type="button"
+                disabled={!gridReady}
+                onClick={() => handleStageSwitch('stage2')}
+                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 ${
+                  isStagePrimaryActive && activeStage === 'stage2'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {t.map.stageToggle.stage2}
+              </button>
+              <button
+                type="button"
+                disabled={!gridReady}
+                onClick={() => handleStageSwitch('stage1')}
+                className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-45 ${
+                  isStagePrimaryActive && activeStage === 'stage1'
+                    ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {t.map.stageToggle.stage1}
+              </button>
+            </div>
+          )}
+
+          {/* Quick Station Search / Picker (Mobile-Friendly) */}
+          {stations.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setPanelOpen(false);
+                setStationSearchOpen((o) => !o);
+              }}
+              className={`h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl border shadow-sm flex items-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                stationSearchOpen
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm text-[var(--text-primary)]'
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span>{t.map.stationPickerBtn}</span>
+            </button>
+          )}
+
           {/* OSM / Esri Satellite Segmented Toggle */}
           <div
-            className="h-10 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-1"
+            className="h-9 sm:h-10 p-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm inline-flex items-center gap-0.5 sm:gap-1"
             role="group"
             aria-label="Basemap"
           >
             <button
               type="button"
               onClick={() => onSelectBasemap('osm')}
-              className={`h-8 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 basemap === 'osm'
                   ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -98,7 +221,7 @@ export function MapControls({
             <button
               type="button"
               onClick={() => onSelectBasemap('satellite')}
-              className={`h-8 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`h-7 sm:h-8 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 basemap === 'satellite'
                   ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-fg)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -108,6 +231,69 @@ export function MapControls({
             </button>
           </div>
         </div>
+
+        {stationSearchOpen && (
+          <div className="mt-2 p-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-lg w-[min(320px,calc(100vw-24px))] space-y-2">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={stationQuery}
+                onChange={(e) => setStationQuery(e.target.value)}
+                placeholder={t.map.stationSearchPlaceholder}
+                autoFocus
+                className="w-full h-9 pl-8 pr-3 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-page)] text-xs outline-none"
+              />
+            </div>
+            {userLocation && (
+              <div className="text-[10px] text-[var(--accent)] font-medium px-1">
+                {t.map.stationNearYou}
+              </div>
+            )}
+            <div className="max-h-[46dvh] overflow-y-auto divide-y divide-[var(--border-hairline)]">
+              {filteredStations.length === 0 ? (
+                <div className="py-4 text-center text-xs text-[var(--text-muted)]">
+                  {t.map.noStationMatch}
+                </div>
+              ) : (
+                filteredStations.map(({ station: st, distKm }) => {
+                  const val = st.observed?.pm25 ?? st.predicted?.ensemble?.p50 ?? null;
+                  const band = getAqiBand(val);
+                  return (
+                    <button
+                      key={st.station_id}
+                      type="button"
+                      onClick={() => {
+                        onSelectStation(st);
+                        setStationSearchOpen(false);
+                      }}
+                      className="w-full py-2.5 px-2 text-left flex items-center justify-between gap-2 hover:bg-[var(--bg-subtle)] rounded-lg cursor-pointer"
+                    >
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: band.mapColor }}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[var(--text-primary)] truncate">
+                            {locale === 'th' ? st.name_th : st.name_en}
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)] truncate font-mono-num">
+                            {st.station_id}
+                            {distKm != null ? ` · ${distKm.toFixed(1)} ${t.map.gpsAwayKm}` : ''}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="text-xs font-mono-num font-semibold text-[var(--text-primary)] shrink-0">
+                        {val != null ? `${val.toFixed(1)}` : '—'}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
 
         {panelOpen && (
           <div className="mt-2 p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] shadow-lg space-y-3 max-h-[65dvh] overflow-y-auto w-[300px] sm:w-[325px]">
@@ -155,6 +341,8 @@ export function MapControls({
                 {t.map.layers.basicTitle}
               </div>
               {BASIC_LAYERS.map((id) => {
+                if (id === 'stage1_ensemble_p50' && !hasStage1Layer) return null;
+                if (id === 'stage1_ensemble_uncertainty' && !hasStage1Quantiles) return null;
                 const disabled = !gridReady && id !== 'ensemble_p50';
                 const selected = activeLayer === id;
                 const meta = t.map.layers[id];
@@ -225,7 +413,7 @@ export function MapControls({
 
       {/* Bottom-Left Compact AQI / Uncertainty Legend */}
       <div className="hidden sm:block absolute bottom-20 left-3 z-10 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm">
-        {activeLayer === 'ensemble_uncertainty' ? (
+        {isUncertaintyLayer(activeLayer) ? (
           <div>
             <div className="text-[10px] font-medium text-[var(--text-secondary)] mb-1">
               {t.map.uncertaintyLegendTitle}

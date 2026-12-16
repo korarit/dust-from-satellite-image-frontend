@@ -4,6 +4,8 @@ import type { MercatorProjectionLUT } from './geo';
 export type MapLayerId =
   | 'ensemble_p50'
   | 'ensemble_uncertainty'
+  | 'stage1_ensemble_p50'
+  | 'stage1_ensemble_uncertainty'
   | 'ir_pinball_p50'
   | 'ir_hybrid_p50'
   | 'temporal_ir_net_p50'
@@ -12,6 +14,18 @@ export type MapLayerId =
   | 'btd_13_07'
   | 'bt_b13'
   | 'cloud_occluded_flag';
+
+export type InferenceStage = 'stage2' | 'stage1';
+
+export function getStageForLayer(layerId: MapLayerId): InferenceStage {
+  return layerId === 'stage1_ensemble_p50' || layerId === 'stage1_ensemble_uncertainty'
+    ? 'stage1'
+    : 'stage2';
+}
+
+export function isUncertaintyLayer(layerId: MapLayerId): boolean {
+  return layerId === 'ensemble_uncertainty' || layerId === 'stage1_ensemble_uncertainty';
+}
 
 export interface ColorStop {
   value: number;
@@ -126,9 +140,10 @@ export function renderLayerToDataUrl(
   const imgData = ctx.createImageData(lut.outWidth, lut.outHeight);
   const pixels = imgData.data;
 
-  if (layerId === 'ensemble_uncertainty') {
-    const ch10 = findChannel(pack, 'ensemble_p10');
-    const ch90 = findChannel(pack, 'ensemble_p90');
+  if (layerId === 'ensemble_uncertainty' || layerId === 'stage1_ensemble_uncertainty') {
+    const prefix = layerId === 'stage1_ensemble_uncertainty' ? 'stage1_ensemble' : 'ensemble';
+    const ch10 = findChannel(pack, `${prefix}_p10`);
+    const ch90 = findChannel(pack, `${prefix}_p90`);
     if (!ch10 || !ch90) return null;
     const off10 = ch10.byte_offset / 2;
     const off90 = ch90.byte_offset / 2;

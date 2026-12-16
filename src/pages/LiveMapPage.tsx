@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
+import { Loader2, LocateFixed } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -8,9 +9,11 @@ import type { DecodedGridPack, StationLatestRecord } from '../types/r2';
 import { getAqiBand } from '../utils/aqi';
 import {
   buildMercatorProjectionLUT,
+  haversineKm,
   latLonToGridRC,
 } from '../utils/geo';
 import {
+  getStageForLayer,
   renderLayerToDataUrl,
   sampleCellDetails,
   type MapLayerId,
@@ -82,6 +85,13 @@ export function LiveMapPage() {
   const [historyPack, setHistoryPack] = useState<DecodedGridPack | null>(null);
   const [selectedHistoryIdx, setSelectedHistoryIdx] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [userLocation, setUserLocation] = useState<{
+    lat: number;
+    lon: number;
+    accuracyM: number;
+  } | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState<string | null>(null);
 
   const historyEntries = useMemo(
     () => manifest?.history_grid_index ?? [],
@@ -220,9 +230,9 @@ export function LiveMapPage() {
         type: 'circle',
         source: 'air4thai-stations',
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 4, 9, 7],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 5.5, 9, 9],
           'circle-color': ['get', 'color'],
-          'circle-stroke-width': 1.5,
+          'circle-stroke-width': 1.8,
           'circle-stroke-color': ['case', ['get', 'hasObserved'], '#ffffff', '#94a3b8'],
           'circle-opacity': 0.95,
         },
@@ -235,9 +245,39 @@ export function LiveMapPage() {
         map.getCanvas().style.cursor = '';
       });
     }
+
+    if (!map.getSource('user-location')) {
+      map.addSource('user-location', {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+      map.addLayer({
+        id: 'user-location-halo',
+        type: 'circle',
+        source: 'user-location',
+        paint: {
+          'circle-radius': 15,
+          'circle-color': '#3B82F6',
+          'circle-opacity': 0.22,
+        },
+      });
+      map.addLayer({
+        id: 'user-location-dot',
+        type: 'circle',
+        source: 'user-location',
+        paint: {
+          'circle-radius': 6.5,
+          'circle-color': '#2563EB',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#ffffff',
+        },
+      });
+    }
   }, [mapReady, manifest]);
 
   // Update station GeoJSON data & visibility
+  const activeStage = getStageForLayer(activeLayer);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
@@ -246,7 +286,11 @@ export function LiveMapPage() {
       src.setData({
         type: 'FeatureCollection',
         features: stationsLatest.stations.map((st) => {
-          const val = st.observed?.pm25 ?? st.predicted?.ensemble?.p50 ?? null;
+          const fallbackPred =
+            activeStage === 'stage1'
+              ? st.predicted?.models?.stage1_ensemble?.p50 ?? st.predicted?.ensemble?.p50
+              : st.predicted?.ensemble?.p50;
+          const val = st.observed?.pm25 ?? fallbackPred ?? null;
           return {
             type: 'Feature',
             geometry: { type: 'Point', coordinates: [st.lon, st.lat] },
@@ -262,7 +306,7 @@ export function LiveMapPage() {
     if (map.getLayer('air4thai-circles')) {
       map.setLayoutProperty('air4thai-circles', 'visibility', showStations ? 'visible' : 'none');
     }
-  }, [mapReady, stationsLatest, showStations]);
+  }, [mapReady, stationsLatest, showStations, activeStage]);
 
   // Update overlay opacity
   useEffect(() => {
@@ -308,10 +352,20 @@ export function LiveMapPage() {
   }, [isPlaying, historyEntries.length]);
 
   const effectivePack = isLatestIdx ? latestGridPack : historyPack ?? latestGridPack;
+  const hasStage1Layer = Boolean(
+    effectivePack?.channels.some((c) => c.name === 'stage1_ensemble_p50') ||
+      manifest?.grid_pack_channels?.some((c) => c.name === 'stage1_ensemble_p50')
+  );
+  const hasStage1Quantiles = Boolean(
+    effectivePack?.channels.some((c) => c.name === 'stage1_ensemble_p10') &&
+      effectivePack?.channels.some((c) => c.name === 'stage1_ensemble_p90')
+  );
   const hasChannel =
     effectivePack?.channels.some((c) => c.name === activeLayer) ||
     (activeLayer === 'ensemble_uncertainty' &&
-      effectivePack?.channels.some((c) => c.name === 'ensemble_p10'));
+      effectivePack?.channels.some((c) => c.name === 'ensemble_p10')) ||
+    (activeLayer === 'stage1_ensemble_uncertainty' &&
+      effectivePack?.channels.some((c) => c.name === 'stage1_ensemble_p10'));
   const renderLayerId: MapLayerId = hasChannel ? activeLayer : 'ensemble_p50';
   const isHistoryFallbackToEnsemble = !isLatestIdx && !hasChannel && activeLayer !== 'ensemble_p50';
   const activeTsUtc = isLatestIdx
@@ -332,34 +386,157 @@ export function LiveMapPage() {
     }
   }, [mapReady, effectivePack, renderLayerId, lut]);
 
-  // Click handler: station dot OR 2km Thailand grid cell
+  // Update user GPS marker GeoJSON
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const src = map.getSource('user-location') as maplibregl.GeoJSONSource | undefined;
+    if (!src) return;
+    if (!userLocation) {
+      src.setData({ type: 'FeatureCollection', features: [] });
+      return;
+    }
+    src.setData({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [userLocation.lon, userLocation.lat] },
+          properties: {},
+        },
+      ],
+    });
+  }, [mapReady, userLocation]);
+
+  const findNearestStation = useCallback(
+    (lat: number, lon: number): { station: StationLatestRecord; distKm: number } | undefined => {
+      let best: StationLatestRecord | null = null;
+      let bestDist = Infinity;
+      for (const s of stationsRef.current) {
+        const d = haversineKm(lat, lon, s.lat, s.lon);
+        if (d < bestDist) {
+          bestDist = d;
+          best = s;
+        }
+      }
+      return best ? { station: best, distKm: bestDist } : undefined;
+    },
+    []
+  );
+
+  const inspectStation = useCallback(
+    (found: StationLatestRecord, flyToStation = false) => {
+      const rc = gridSpec ? latLonToGridRC(found.lat, found.lon, gridSpec) : null;
+      const cellValues =
+        rc?.inBounds && activePackRef.current
+          ? sampleCellDetails(activePackRef.current, rc.row, rc.col)
+          : undefined;
+      if (flyToStation && mapRef.current) {
+        mapRef.current.flyTo({
+          center: [found.lon, found.lat],
+          zoom: Math.max(mapRef.current.getZoom(), 10.5),
+          duration: 700,
+        });
+      }
+      setInspected({
+        kind: 'station',
+        lat: found.lat,
+        lon: found.lon,
+        row: rc?.row,
+        col: rc?.col,
+        cellValues,
+        station: found,
+      });
+    },
+    [gridSpec]
+  );
+
+  const inspectGpsCoords = useCallback(
+    (lat: number, lon: number, accuracyM: number) => {
+      if (mapRef.current) {
+        mapRef.current.flyTo({
+          center: [lon, lat],
+          zoom: Math.max(mapRef.current.getZoom(), 10.8),
+          duration: 750,
+        });
+      }
+      const rc = gridSpec ? latLonToGridRC(lat, lon, gridSpec) : null;
+      const cellValues =
+        rc?.inBounds && activePackRef.current
+          ? sampleCellDetails(activePackRef.current, rc.row, rc.col)
+          : undefined;
+      setInspected({
+        kind: 'grid',
+        lat,
+        lon,
+        row: rc?.row,
+        col: rc?.col,
+        cellValues,
+        isGps: true,
+        accuracyM,
+        nearestStation: findNearestStation(lat, lon),
+      });
+    },
+    [gridSpec, findNearestStation]
+  );
+
+  const handleLocateMe = useCallback(() => {
+    setGpsError(null);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsError(t.map.gpsUnsupported);
+      return;
+    }
+    setGpsLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const next = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracyM: pos.coords.accuracy,
+        };
+        setUserLocation(next);
+        setGpsLoading(false);
+        inspectGpsCoords(next.lat, next.lon, next.accuracyM);
+      },
+      () => {
+        setGpsLoading(false);
+        setGpsError(t.map.gpsDenied);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }, [inspectGpsCoords, t.map.gpsDenied, t.map.gpsUnsupported]);
+
+  // Click handler: station dot (with generous 36x36px mobile touch box) OR 2km grid cell
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
     const handleClick = (e: maplibregl.MapMouseEvent) => {
+      const hitPad = 18;
+      const hitBox: [maplibregl.PointLike, maplibregl.PointLike] = [
+        [e.point.x - hitPad, e.point.y - hitPad],
+        [e.point.x + hitPad, e.point.y + hitPad],
+      ];
       const stationFeatures = map.getLayer('air4thai-circles')
-        ? map.queryRenderedFeatures(e.point, { layers: ['air4thai-circles'] })
+        ? map.queryRenderedFeatures(hitBox, { layers: ['air4thai-circles'] })
         : [];
 
       if (stationFeatures.length > 0) {
-        const sid = stationFeatures[0].properties?.station_id;
-        const found = stationsRef.current.find((s) => s.station_id === sid);
-        if (found) {
-          const rc = gridSpec ? latLonToGridRC(found.lat, found.lon, gridSpec) : null;
-          const cellValues =
-            rc?.inBounds && activePackRef.current
-              ? sampleCellDetails(activePackRef.current, rc.row, rc.col)
-              : undefined;
-          setInspected({
-            kind: 'station',
-            lat: found.lat,
-            lon: found.lon,
-            row: rc?.row,
-            col: rc?.col,
-            cellValues,
-            station: found,
-          });
+        let bestStation: StationLatestRecord | null = null;
+        let bestPxDist = Infinity;
+        for (const feat of stationFeatures) {
+          const sid = feat.properties?.station_id;
+          const found = stationsRef.current.find((s) => s.station_id === sid);
+          if (!found) continue;
+          const pt = map.project([found.lon, found.lat]);
+          const d = Math.hypot(pt.x - e.point.x, pt.y - e.point.y);
+          if (d < bestPxDist) {
+            bestPxDist = d;
+            bestStation = found;
+          }
+        }
+        if (bestStation) {
+          inspectStation(bestStation, false);
           return;
         }
       }
@@ -377,6 +554,7 @@ export function LiveMapPage() {
         row: rc.row,
         col: rc.col,
         cellValues,
+        nearestStation: findNearestStation(lat, lng),
       });
     };
 
@@ -384,7 +562,7 @@ export function LiveMapPage() {
     return () => {
       map.off('click', handleClick);
     };
-  }, [mapReady, gridSpec]);
+  }, [mapReady, gridSpec, inspectStation, findNearestStation]);
 
   return (
     <div className="absolute inset-0">
@@ -397,8 +575,13 @@ export function LiveMapPage() {
             onSelectBasemap={setBasemap}
             activeLayer={activeLayer}
             onSelectLayer={setActiveLayer}
+            hasStage1Layer={hasStage1Layer}
+            hasStage1Quantiles={hasStage1Quantiles}
             showStations={showStations}
             onToggleStations={() => setShowStations((s) => !s)}
+            stations={stationsLatest?.stations ?? []}
+            onSelectStation={(st) => inspectStation(st, true)}
+            userLocation={userLocation}
             opacity={opacity}
             onChangeOpacity={setOpacity}
             gridReady={Boolean(latestGridPack)}
@@ -414,6 +597,51 @@ export function LiveMapPage() {
             isHistoryFallbackToEnsemble={isHistoryFallbackToEnsemble}
           />
 
+          {/* GPS Locate Button (Top-Right below Zoom Controls) */}
+          {!inspected && (
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={gpsLoading}
+              title={t.map.gpsBtnLabel}
+              aria-label={t.map.gpsBtnLabel}
+              className={`absolute top-[86px] right-2.5 z-20 w-10 h-10 rounded-xl border shadow-sm flex items-center justify-center cursor-pointer transition-colors ${
+                userLocation
+                  ? 'border-[#2563EB] bg-[var(--bg-overlay)] text-[#2563EB] ring-2 ring-[#2563EB]/20'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-overlay)] text-[var(--text-primary)] hover:bg-[var(--bg-surface)]'
+              } backdrop-blur-sm`}
+            >
+              {gpsLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--accent)]" />
+              ) : (
+                <LocateFixed className="w-4 h-4" />
+              )}
+            </button>
+          )}
+
+          {/* Active GPS Coordinates Pill (Tap to re-inspect your location) */}
+          {userLocation && !inspected && (
+            <button
+              type="button"
+              onClick={() =>
+                inspectGpsCoords(userLocation.lat, userLocation.lon, userLocation.accuracyM)
+              }
+              className="absolute top-[134px] right-2.5 z-10 px-2.5 py-1.5 rounded-lg border border-[#2563EB]/40 bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm text-[11px] font-mono-num text-[var(--text-primary)] cursor-pointer hover:border-[#2563EB]"
+            >
+              {userLocation.lat.toFixed(4)}°N, {userLocation.lon.toFixed(4)}°E
+            </button>
+          )}
+
+          {gpsError && (
+            <div
+              role="status"
+              onClick={() => setGpsError(null)}
+              className="absolute bottom-20 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-xs z-20 px-3 py-2 rounded-lg border border-rose-500/40 bg-[var(--bg-surface)] shadow-md text-xs text-[#E11D48] cursor-pointer"
+            >
+              {gpsError}
+            </div>
+          )}
+
           {/* Subtle status hint on wide desktop when inspector is closed */}
           {!inspected && (
             <div className="hidden xl:flex absolute top-3 right-14 z-10 px-3 py-1.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm text-xs text-[var(--text-secondary)]">
@@ -424,6 +652,8 @@ export function LiveMapPage() {
           <InspectorPanel
             target={inspected}
             activeTsUtc={activeTsUtc}
+            activeStage={activeStage}
+            onSelectStation={(st) => inspectStation(st, true)}
             onClose={() => setInspected(null)}
           />
         </>

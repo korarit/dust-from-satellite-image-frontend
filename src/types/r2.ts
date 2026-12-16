@@ -49,6 +49,7 @@ export interface ManifestPayload {
     latest_overlay_png: string;
     latest_admin_summary: string;
     latest_ecmwf: string;
+    latest_firms?: string;
     stations_latest: string;
     stations_history_7d: string;
     latest_history_grid?: string;
@@ -64,6 +65,15 @@ export interface ManifestPayload {
     regime: string;
     ensemble?: { c_low: number; c_high: number };
     models?: Record<string, { c_low: number; c_high: number }>;
+  };
+  stage2?: {
+    enabled: boolean;
+    min_excl_km_grid?: number;
+    min_excl_km_eval?: number;
+    cqr?: { c_low: number; c_high: number };
+    n_active_stations?: number;
+    mean_active_nbrs_grid?: number;
+    mean_active_nbrs_eval?: number | null;
   };
 }
 
@@ -94,8 +104,27 @@ export interface ModelRegistryItem {
   has_quantiles: boolean;
   configured_weight: number;
   enabled: boolean;
+  role?: string;
+  oot_mae_ref_2026_12_16?: number;
   oot_mae_ref_2026_12_9?: number;
   cqr?: {
+    day: { c_low: number; c_high: number };
+    night: { c_low: number; c_high: number };
+  } | null;
+}
+
+export interface Stage2RegistryInfo {
+  enabled: boolean;
+  suite_subdir?: string;
+  routing?: string;
+  k_neighbors?: number;
+  k_pool?: number;
+  max_dist_km?: number;
+  min_excl_km_grid?: number;
+  min_excl_km_eval?: number;
+  oot_mae_ref_2026_12_16?: number;
+  cqr?: {
+    target_coverage: number;
     day: { c_low: number; c_high: number };
     night: { c_low: number; c_high: number };
   } | null;
@@ -106,6 +135,7 @@ export interface ModelsRegistryPayload {
   pollutant: string;
   quantiles: number[];
   models: ModelRegistryItem[];
+  stage2?: Stage2RegistryInfo;
 }
 
 export interface AdminSummaryPayload {

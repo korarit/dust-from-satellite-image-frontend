@@ -37,8 +37,9 @@ interface GistdaRawResponse {
 
 const GISTDA_ENDPOINT = 'https://pm25.gistda.or.th/rest/getPm25byLocation';
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const MAX_CACHE_ENTRIES = 80;
+const MAX_CACHE_ENTRIES = 260;
 const ICT_OFFSET_MS = 7 * 3600 * 1000;
+const SESSION_BULK_CACHE_KEY = 'dust-th-gistda-bulk-v1';
 
 const gistdaCache = new Map<string, GistdaCacheEntry>();
 const inflightRequests = new Map<string, Promise<GistdaLocationData>>();
@@ -169,4 +170,115 @@ export function sampleGistdaAtTime(
     tsMs: data.latestTsMs,
     isMatchedHour: false,
   };
+}
+
+export interface StationCoord {
+  station_id: string;
+  lat: number;
+  lon: number;
+}
+
+export interface BulkGistdaProgress {
+  completed: number;
+  total: number;
+  succeeded: number;
+}
+
+function hydrateSessionCache(): void {
+  if (typeof sessionStorage === 'undefined' || gistdaCache.size > 0) return;
+  try {
+    const raw = sessionStorage.getItem(SESSION_BULK_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { savedAt: number; entries: [string, GistdaLocationData][] };
+    if (!parsed || Date.now() - parsed.savedAt >= CACHE_TTL_MS || !Array.isArray(parsed.entries)) {
+      return;
+    }
+    for (const [k, v] of parsed.entries) {
+      gistdaCache.set(k, { fetchedAt: parsed.savedAt, data: v });
+    }
+  } catch {
+    // Ignore storage quota or malformed JSON
+  }
+}
+
+function persistSessionCache(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const now = Date.now();
+    const entries: [string, GistdaLocationData][] = [];
+    for (const [k, v] of gistdaCache.entries()) {
+      if (now - v.fetchedAt < CACHE_TTL_MS) {
+        entries.push([k, v.data]);
+      }
+    }
+    sessionStorage.setItem(SESSION_BULK_CACHE_KEY, JSON.stringify({ savedAt: now, entries }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Fetches GISTDA readings & 24h history across all stations using a bounded concurrency pool.
+ * Reuses per-coordinate in-memory and sessionStorage caches so repeated views are instant.
+ */
+export async function fetchGistdaForStations(
+  stations: StationCoord[],
+  options?: {
+    concurrency?: number;
+    forceRefresh?: boolean;
+    signal?: AbortSignal;
+    onBatchUpdate?: (map: Map<string, GistdaLocationData>, progress: BulkGistdaProgress) => void;
+  }
+): Promise<Map<string, GistdaLocationData>> {
+  const concurrency = Math.max(1, Math.min(12, options?.concurrency ?? 8));
+  if (options?.forceRefresh) {
+    gistdaCache.clear();
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.removeItem(SESSION_BULK_CACHE_KEY);
+    }
+  } else {
+    hydrateSessionCache();
+  }
+
+  const results = new Map<string, GistdaLocationData>();
+  const total = stations.length;
+  if (total === 0) return results;
+
+  let nextIdx = 0;
+  let completed = 0;
+  let succeeded = 0;
+  let lastEmit = 0;
+
+  const emitProgress = (force: boolean) => {
+    if (!options?.onBatchUpdate) return;
+    const now = Date.now();
+    if (force || now - lastEmit >= 350) {
+      lastEmit = now;
+      options.onBatchUpdate(new Map(results), { completed, total, succeeded });
+    }
+  };
+
+  const worker = async () => {
+    while (nextIdx < total) {
+      if (options?.signal?.aborted) return;
+      const st = stations[nextIdx++];
+      try {
+        const data = await fetchGistdaByLocation(st.lat, st.lon);
+        results.set(st.station_id, data);
+        succeeded += 1;
+      } catch {
+        // Skip failed station cleanly
+      } finally {
+        completed += 1;
+        emitProgress(completed === total);
+      }
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
+  if (!options?.signal?.aborted) {
+    persistSessionCache();
+    emitProgress(true);
+  }
+  return results;
 }

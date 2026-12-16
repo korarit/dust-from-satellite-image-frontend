@@ -49,17 +49,43 @@ export const en = {
     storyCards: [
       {
         title: 'Works Day and Night (24/7)',
-        body: 'Conventional visible-light AOD goes blind after sunset. By using 5 thermal infrared channels from Himawari-9, the models track dust and smoke continuously 24 hours a day.',
+        body: 'Conventional visible-light AOD goes blind after sunset. Combining 5 Himawari-9 thermal infrared channels with NASA FIRMS hotspots tracks smoke and dust continuously day and night.',
       },
       {
-        title: 'Fills Ground Station Gaps',
-        body: 'Monitoring stations cluster around major cities. A national 2 km grid reveals pollution buildup across rural valleys, agricultural burning zones, and border corridors.',
+        title: 'Two-Stage Spatial Assimilation',
+        body: 'Stage-1 produces a nationwide 2 km satellite-physics prior, while Stage-2 assimilates nearby Air4Thai station residuals gated by elevation differences and terrain ridge barriers.',
       },
       {
-        title: 'Verified Hourly Against Air4Thai',
-        body: 'Every hourly inference cycle is benchmarked against live Air4Thai ground measurements with calibrated confidence intervals (P10–P90).',
+        title: 'Audited Hourly vs. Air4Thai & GISTDA',
+        body: 'Every hourly cycle is evaluated with Strict LOSO against Air4Thai stations and benchmarked live against GISTDA for both current-hour and 24-hour station-hour Win Rates.',
       },
     ],
+  },
+  winRate: {
+    eyebrow: 'Live Head-to-Head vs. GISTDA',
+    title: 'Win Rate vs. GISTDA (Against Air4Thai Ground Truth)',
+    subtitle:
+      'Compares absolute error against real Air4Thai measurements — lower error wins each station or station-hour pair.',
+    fetchingStations: 'Fetching GISTDA',
+    recheck: 'Recheck',
+    viewDetail: 'Station breakdown',
+    currentTitle: 'Current Snapshot Win Rate',
+    currentDesc: 'Matched stations in the latest cycle',
+    matchedCycle: 'Cycle',
+    h24Title: '24-Hour Rolling Win Rate',
+    h24Desc: 'Computed across 24 hours × all matched stations',
+    h24FormulaPrefix: 'From',
+    maxShort: 'up to',
+    winRateLabel: 'Win Rate',
+    stationsUnit: 'stations',
+    pairsUnit: 'pairs',
+    aiWon: 'AI Won',
+    gistdaWon: 'GISTDA Won',
+    tie: 'Tie',
+    stage1CompareLabel: '1-Stage → 2-Stage (Current):',
+    stage1Compare24hLabel: '1-Stage → 2-Stage (24h):',
+    computing: 'Benchmarking GISTDA against Air4Thai stations nationwide...',
+    noMatchedPairs: 'No timestamp-matched station pairs available yet.',
   },
   map: {
     layersBtn: 'Layers',
@@ -69,16 +95,43 @@ export const en = {
     opacityLabel: 'Layer Opacity',
     loadingGrid: 'Decoding 2 km multi-channel grid...',
     gridReady: 'Tap anywhere in Thailand to inspect 2 km values',
+    stationPickerBtn: 'Stations',
+    stationSearchPlaceholder: 'Search station name or ID...',
+    stationNearYou: 'Sorted nearest to you',
+    noStationMatch: 'No matching station found',
+    gpsBtnLabel: 'My Location (GPS)',
+    gpsLocating: 'Finding your GPS location...',
+    gpsDenied: 'Location permission denied. Please enable GPS access in your browser.',
+    gpsUnsupported: 'Geolocation is not supported by this browser.',
+    gpsYourCoords: 'Your coordinates',
+    gpsAccuracy: 'Accuracy',
+    gpsNearestStation: 'Nearest Air4Thai station',
+    gpsViewStation: 'Inspect station',
+    gpsAwayKm: 'km',
+    stageToggle: {
+      label: 'Inference Stage',
+      stage2: '2-Stage',
+      stage1: '1-Stage',
+      tooltip: 'Switch map view between 2-Stage (Assimilated) and 1-Stage (Satellite Prior)',
+    },
     layers: {
-      basicTitle: 'PM2.5 Estimate',
+      basicTitle: 'PM2.5 Estimate (2-Stage vs 1-Stage)',
       advancedTitle: 'Individual Models & Satellite IR',
       ensemble_p50: {
-        label: 'Ensemble PM2.5 (4-Model Consensus)',
-        desc: 'Primary median estimate across all active models',
+        label: '2-Stage Ensemble (Recommended)',
+        desc: 'Primary v4 output: Prod-4 satellite prior + Stage-2 topography-aware assimilation',
+      },
+      stage1_ensemble_p50: {
+        label: '1-Stage Ensemble (Satellite Prior)',
+        desc: 'Pure Prod-4 satellite + ECMWF + FIRMS estimate before Stage-2 assimilation',
       },
       ensemble_uncertainty: {
-        label: 'Prediction Uncertainty Range',
-        desc: 'Interval width (P90 − P10); narrower means higher confidence',
+        label: '2-Stage Uncertainty Range',
+        desc: '2-Stage interval width (P90 − P10); narrower means higher confidence',
+      },
+      stage1_ensemble_uncertainty: {
+        label: '1-Stage Uncertainty Range',
+        desc: '1-Stage interval width (P90 − P10) from Prod-4 models',
       },
       ir_pinball_p50: { label: 'IR-Pinball Net', desc: 'Quantile neural network' },
       ir_hybrid_p50: { label: 'IR-Hybrid Net', desc: 'Residual + attention on 55 atmospheric features' },
@@ -109,6 +162,7 @@ export const en = {
     },
     inspector: {
       titleGrid: '2×2 km Grid Cell',
+      titleGps: 'Your Location (GPS)',
       titleStation: 'Air4Thai Station',
       close: 'Close',
       coordLabel: 'Coordinates',
@@ -173,10 +227,10 @@ export const en = {
       'This station does not yet have paired hourly prediction history in the 7-day buffer.',
   },
   science: {
-    eyebrow: 'Physics, Architecture & Research Benchmarks',
-    headline: 'How 24/7 Infrared Dust Nowcasting Works',
+    eyebrow: 'Physics, v4 Two-Stage Architecture & Benchmarks',
+    headline: 'How 24/7 Two-Stage Infrared Nowcasting Works',
     subheadline:
-      'A concise walkthrough of the atmospheric physics, hourly serverless pipeline, and 2026 strict Out-of-Time evaluation across 187 independent stations.',
+      'Combines a 1-Stage satellite-physics prior (Prod-4 + NASA FIRMS) with a Stage-2 Topography-Aware Residual Cross-Attention ONNX Assimilator — verified on 2026 Strict Out-of-Time data.',
     physicsTitle: '1. Five Himawari-9 Infrared Channels for 24/7 Detection',
     physicsIntro:
       'Instead of relying on daytime visible AOD, the pipeline exploits brightness temperature differences (BTD) between thermal infrared bands:',
@@ -189,7 +243,7 @@ export const en = {
       {
         code: 'BTD 13−07 (10.4 vs 3.9 µm)',
         title: 'Biomass Burning & Hotspot Contrast',
-        desc: 'The 3.9 µm band responds strongly to fire/biomass hotspots, with solar-angle correction applied during daytime.',
+        desc: 'The 3.9 µm band responds strongly to thermal anomalies, paired with 72h NASA FIRMS upwind FRP features to track smoke advection.',
       },
       {
         code: 'BTD 13−10 (10.4 vs 7.3 µm)',
@@ -202,30 +256,36 @@ export const en = {
         desc: 'Improves sensitivity to fine haze and secondary sulfate particles.',
       },
     ],
-    archTitle: '2. Hourly Production Pipeline (Zero Persistent Server)',
+    archTitle: '2. Hourly Two-Stage Production Pipeline (v4)',
     archSteps: [
       {
-        step: '01 · Multi-Source Ingest',
-        detail: 'Streams Himawari-9 IR bands, ECMWF IFS meteorology, and Air4Thai ground readings every hour.',
+        step: '01 · Satellite, Weather & FIRMS Ingest',
+        detail: 'Streams Himawari-9 IR, ECMWF IFS meteorology, 72h NASA FIRMS hotspots, and Air4Thai observations every hour.',
       },
       {
-        step: '02 · 55-Feature Physics & Terrain',
-        detail: 'Combines IR BTDs, hourly thermal tendencies, wind/BLH dynamics, and Copernicus 30m DEM on a 2 km grid.',
+        step: '02 · 53-Feature Sequence & Repaired DEM',
+        detail: 'Combines IR BTDs, hourly thermal tendencies, upwind FIRMS FRP, and repaired Copernicus 30m DEM terrain on a 2 km grid.',
       },
       {
-        step: '03 · Day/Night ONNX Ensemble',
-        detail: 'Runs 4 regime-routed deep learning models (Pinball, Hybrid, Temporal, ST-SatGNN) with CQR intervals.',
+        step: '03 · Stage-1 Prod-4 → Stage-2 ONNX',
+        detail: 'Stage-1 runs 4 Day/Night ONNX models; Stage-2 assimilates causal ≤6h station residuals across terrain ridge barriers with Asymmetric CQR.',
       },
       {
-        step: '04 · Cloudflare R2 Publishing',
-        detail: 'Packs 276,317 cells into gzipped uint16 binaries and JSON snapshots consumed directly by this SPA.',
+        step: '04 · Dual R2 Publishing (2-Stage & 1-Stage)',
+        detail: 'Publishes both ensemble (2-Stage; Strict LOSO ≥3 km on stations) and stage1_ensemble (1-Stage) side-by-side to Cloudflare R2.',
       },
     ],
-    benchTitle: '3. 2026 Strict Out-of-Time Research Benchmarks (187 Unseen Stations)',
+    stage1CardTitle: 'Stage 1: Pure Satellite & Meteorology Prior (Prod-4)',
+    stage1CardDesc:
+      'Runs strictly on Himawari-9 IR, ECMWF dynamics, and NASA FIRMS without ground station inputs — providing an accurate fallback prior everywhere, even in remote areas or station outages.',
+    stage2CardTitle: 'Stage 2: Topography-Aware Residual Assimilator (ONNX)',
+    stage2CardDesc:
+      'Cross-attends to 10 neighboring Air4Thai residuals (0–6h lags within 200 km) gated by elevation delta and 16-point DEM ridge barriers, then calibrates Asymmetric CQR 80% bounds (Strict LOSO ≥3 km on station evaluation for zero data leakage).',
+    benchTitle: '3. 2026 Strict Out-of-Time Benchmarks (N=157,462 Rows)',
     benchHelper:
-      'Out-of-Time MAE (µg/m³ — lower is better) evaluated strictly on 2026 data withheld during training.',
+      'Out-of-Time MAE (µg/m³ — lower is better) on withheld 2026 data: Stage-2 cuts MAE from 5.908 down to 4.345 µg/m³ (R² 0.8165).',
     resTitle: 'Multi-Resolution Experiment: Why 2 km Is the Sweet Spot',
     resHelper:
-      'Comparing 500m, 1km, 2km, and 3km grids shows 2 km balances spatial detail and atmospheric stability best.',
+      'Comparing 500m, 1km, 2km, and 3km grids shows 2 km (276,317 cells) balances spatial detail and atmospheric stability best.',
   },
 } as const;
