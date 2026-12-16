@@ -669,7 +669,7 @@ export function LiveMapPage() {
             <div
               role="status"
               onClick={() => setGpsError(null)}
-              className="absolute bottom-20 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-xs z-20 px-3 py-2 rounded-lg border border-rose-500/40 bg-[var(--bg-surface)] shadow-md text-xs text-[#E11D48] cursor-pointer"
+              className="absolute bottom-44 sm:bottom-20 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-xs z-20 px-3 py-2 rounded-lg border border-rose-500/40 bg-[var(--bg-surface)] shadow-md text-xs text-[#E11D48] cursor-pointer"
             >
               {gpsError}
             </div>

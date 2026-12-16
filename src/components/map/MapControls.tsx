@@ -51,6 +51,36 @@ const MODEL_LAYERS: MapLayerId[] = [
 ];
 const SAT_LAYERS: MapLayerId[] = ['btd_15_13', 'btd_13_07', 'bt_b13', 'cloud_occluded_flag'];
 
+const UNCERTAINTY_TICKS = ['0', '12', '25', '45+'];
+const AQI_TICKS = ['0', '15', '25', '37.5', '75', '150'];
+
+interface ColorScaleLegendProps {
+  uncertainty: boolean;
+  title: string;
+  fullWidth?: boolean;
+}
+
+/** Shared PM2.5 / uncertainty color ramp bar with numeric scale ticks. */
+function ColorScaleLegend({ uncertainty, title, fullWidth = false }: ColorScaleLegendProps) {
+  const ticks = uncertainty ? UNCERTAINTY_TICKS : AQI_TICKS;
+  const gradient = uncertainty
+    ? 'linear-gradient(90deg, #14b8a6 0%, #38bdf8 35%, #f59e0b 70%, #dc2626 100%)'
+    : 'linear-gradient(90deg, #00B0F0 0%, #92D050 20%, #FACC15 35%, #FF7C00 60%, #EF4444 85%, #8C004B 100%)';
+  const barWidth = fullWidth ? 'w-full' : uncertainty ? 'w-56' : 'w-60';
+
+  return (
+    <div>
+      <div className="text-3xs font-medium text-[var(--text-secondary)] mb-1">{title}</div>
+      <div className={`${barWidth} h-2 rounded-full`} style={{ background: gradient }} />
+      <div className="flex justify-between text-3xs font-mono-num text-[var(--text-muted)] mt-1">
+        {ticks.map((tick) => (
+          <span key={tick}>{tick}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function MapControls({
   basemap,
   onSelectBasemap,
@@ -411,88 +441,66 @@ export function MapControls({
         )}
       </div>
 
-      {/* Bottom-Left Compact AQI / Uncertainty Legend */}
+      {/* Bottom-Left Compact AQI / Uncertainty Legend (Tablet/Desktop) */}
       <div className="hidden sm:block absolute bottom-20 left-3 z-10 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm">
-        {isUncertaintyLayer(activeLayer) ? (
-          <div>
-            <div className="text-3xs font-medium text-[var(--text-secondary)] mb-1">
-              {t.map.uncertaintyLegendTitle}
-            </div>
-            <div
-              className="w-56 h-2 rounded-full"
-              style={{
-                background: 'linear-gradient(90deg, #14b8a6 0%, #38bdf8 35%, #f59e0b 70%, #dc2626 100%)',
-              }}
-            />
-            <div className="flex justify-between text-3xs font-mono-num text-[var(--text-muted)] mt-1">
-              <span>0</span>
-              <span>12</span>
-              <span>25</span>
-              <span>45+</span>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <div className="text-3xs font-medium text-[var(--text-secondary)] mb-1">
-              {t.map.legendTitle}
-            </div>
-            <div
-              className="w-60 h-2 rounded-full"
-              style={{
-                background:
-                  'linear-gradient(90deg, #00B0F0 0%, #92D050 20%, #FACC15 35%, #FF7C00 60%, #EF4444 85%, #8C004B 100%)',
-              }}
-            />
-            <div className="flex justify-between text-3xs font-mono-num text-[var(--text-muted)] mt-1">
-              <span>0</span>
-              <span>15</span>
-              <span>25</span>
-              <span>37.5</span>
-              <span>75</span>
-              <span>150</span>
+        <ColorScaleLegend
+          uncertainty={isUncertaintyLayer(activeLayer)}
+          title={
+            isUncertaintyLayer(activeLayer) ? t.map.uncertaintyLegendTitle : t.map.legendTitle
+          }
+        />
+      </div>
+
+      {/* Bottom Stack: Mobile PM Color Scale (above Play bar) + Timeline Scrubber */}
+      <div className="absolute bottom-3 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:w-[min(620px,calc(100%-32px))] z-20 flex flex-col gap-2 pointer-events-none">
+        <div className="sm:hidden pointer-events-auto px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm">
+          <ColorScaleLegend
+            uncertainty={isUncertaintyLayer(activeLayer)}
+            title={
+              isUncertaintyLayer(activeLayer) ? t.map.uncertaintyLegendTitle : t.map.legendTitle
+            }
+            fullWidth
+          />
+        </div>
+
+        {historyEntries.length > 0 && (
+          <div className="pointer-events-auto px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-3">
+            {historyEntries.length > 1 && (
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                aria-label={isPlaying ? t.map.timeline.pause : t.map.timeline.play}
+                className="w-9 h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer hover:bg-[var(--bg-subtle)]"
+              >
+                {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+              </button>
+            )}
+
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between text-2xs mb-1">
+                <span className="text-[var(--text-secondary)] font-medium">
+                  {t.map.timeline.title}
+                  {isHistoryFallbackToEnsemble ? ' · Ensemble' : ''}
+                </span>
+                <span className="font-mono-num font-semibold text-[var(--text-primary)]">
+                  {activeEntry ? formatBangkokTime(activeEntry.ts_utc, true) : '—'} ICT
+                  {isLatest ? ` (${t.map.timeline.latest})` : ''}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={Math.max(0, historyEntries.length - 1)}
+                step={1}
+                value={selectedHistoryIdx}
+                onChange={(e) => onSelectHistoryIdx(Number(e.target.value))}
+                className="editorial-slider"
+                aria-label="Timeline archive"
+              />
             </div>
           </div>
         )}
       </div>
-
-      {/* Bottom Timeline Scrubber */}
-      {historyEntries.length > 0 && (
-        <div className="absolute bottom-3 left-3 right-3 md:left-1/2 md:-translate-x-1/2 md:w-[min(620px,calc(100%-32px))] z-20 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-overlay)] backdrop-blur-sm shadow-sm flex items-center gap-3">
-          {historyEntries.length > 1 && (
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              aria-label={isPlaying ? t.map.timeline.pause : t.map.timeline.play}
-              className="w-9 h-9 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--text-primary)] shrink-0 cursor-pointer hover:bg-[var(--bg-subtle)]"
-            >
-              {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            </button>
-          )}
-
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between text-2xs mb-1">
-              <span className="text-[var(--text-secondary)] font-medium">
-                {t.map.timeline.title}
-                {isHistoryFallbackToEnsemble ? ' · Ensemble' : ''}
-              </span>
-              <span className="font-mono-num font-semibold text-[var(--text-primary)]">
-                {activeEntry ? formatBangkokTime(activeEntry.ts_utc, true) : '—'} ICT
-                {isLatest ? ` (${t.map.timeline.latest})` : ''}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={0}
-              max={Math.max(0, historyEntries.length - 1)}
-              step={1}
-              value={selectedHistoryIdx}
-              onChange={(e) => onSelectHistoryIdx(Number(e.target.value))}
-              className="editorial-slider"
-              aria-label="Timeline archive"
-            />
-          </div>
-        </div>
-      )}
     </>
   );
 }
