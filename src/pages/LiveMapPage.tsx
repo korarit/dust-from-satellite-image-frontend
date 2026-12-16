@@ -4,7 +4,6 @@ import { Loader2, LocateFixed } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { resolveArtifactUrl } from '../services/r2Client';
 import type { DecodedGridPack, StationLatestRecord } from '../types/r2';
 import { getAqiBand } from '../utils/aqi';
 import {
@@ -13,11 +12,14 @@ import {
   latLonToGridRC,
 } from '../utils/geo';
 import {
+  drawMaskedOverlayToCanvas,
   getStageForLayer,
-  renderLayerToDataUrl,
+  refreshCanvasSource,
+  renderLayerToCanvas,
   sampleCellDetails,
   type MapLayerId,
 } from '../utils/gridRenderer';
+import { isThailandLandCell } from '../utils/thailandLandMask';
 import { InspectorPanel, type InspectedLocation } from '../components/map/InspectorPanel';
 import { MapControls, type BasemapMode } from '../components/map/MapControls';
 
@@ -70,6 +72,7 @@ export function LiveMapPage() {
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const activePackRef = useRef<DecodedGridPack | null>(null);
   const stationsRef = useRef<StationLatestRecord[]>([]);
 
@@ -190,23 +193,32 @@ export function LiveMapPage() {
     }
   }, [basemap, theme, mapReady]);
 
-  // Mount initial fast PNG overlay + GeoJSON stations layer
+  // Mount CanvasSource overlay + GeoJSON stations layer
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !manifest) return;
 
-    const [[swLat, swLon], [neLat, neLon]] = manifest.overlay_bounds_wgs84;
-    const coords: [[number, number], [number, number], [number, number], [number, number]] = [
-      [swLon, neLat],
-      [neLon, neLat],
-      [neLon, swLat],
-      [swLon, swLat],
-    ];
+    const coords = lut?.coordinates ?? (() => {
+      const [[swLat, swLon], [neLat, neLon]] = manifest.overlay_bounds_wgs84;
+      return [
+        [swLon, neLat],
+        [neLon, neLat],
+        [neLon, swLat],
+        [swLon, swLat],
+      ] as [[number, number], [number, number], [number, number], [number, number]];
+    })();
 
     if (!map.getSource('pm25-overlay')) {
+      if (!overlayCanvasRef.current) {
+        const canvas = document.createElement('canvas');
+        canvas.width = lut?.outWidth ?? 512;
+        canvas.height = lut?.outHeight ?? 942;
+        overlayCanvasRef.current = canvas;
+      }
       map.addSource('pm25-overlay', {
-        type: 'image',
-        url: resolveArtifactUrl(manifest.paths.latest_overlay_png),
+        type: 'canvas',
+        canvas: overlayCanvasRef.current,
+        animate: false,
         coordinates: coords,
       });
       map.addLayer({
@@ -372,17 +384,34 @@ export function LiveMapPage() {
     ? manifest?.grid_ts_utc ?? null
     : historyEntries[effectiveHistoryIdx]?.ts_utc ?? manifest?.grid_ts_utc ?? null;
 
-  // Render active decoded channel onto MapLibre ImageSource
+  // Apply Thailand-land-masked fast preview PNG directly to CanvasSource until decoded grid pack takes over
+  useEffect(() => {
+    const map = mapRef.current;
+    const canvas = overlayCanvasRef.current;
+    if (!map || !mapReady || !manifest || !lut || !canvas || activePackRef.current) return;
+    let cancelled = false;
+    drawMaskedOverlayToCanvas(manifest.paths.latest_overlay_png, lut, canvas)
+      .then((drawn) => {
+        if (cancelled || !drawn || activePackRef.current) return;
+        refreshCanvasSource(map, 'pm25-overlay', lut.coordinates);
+      })
+      .catch(() => {
+        // Decoded grid pack will render the masked layer once loaded
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mapReady, manifest, lut]);
+
+  // Render active decoded channel directly onto MapLibre CanvasSource
   useEffect(() => {
     activePackRef.current = effectivePack;
     const map = mapRef.current;
-    if (!map || !mapReady || !effectivePack || !lut) return;
+    const canvas = overlayCanvasRef.current;
+    if (!map || !mapReady || !effectivePack || !lut || !canvas) return;
 
-    const src = map.getSource('pm25-overlay') as maplibregl.ImageSource | undefined;
-    if (!src) return;
-    const dataUrl = renderLayerToDataUrl(effectivePack, renderLayerId, lut);
-    if (dataUrl) {
-      src.updateImage({ url: dataUrl, coordinates: lut.coordinates });
+    if (renderLayerToCanvas(effectivePack, renderLayerId, lut, canvas)) {
+      refreshCanvasSource(map, 'pm25-overlay', lut.coordinates);
     }
   }, [mapReady, effectivePack, renderLayerId, lut]);
 
@@ -461,8 +490,11 @@ export function LiveMapPage() {
         });
       }
       const rc = gridSpec ? latLonToGridRC(lat, lon, gridSpec) : null;
+      const inLand = Boolean(
+        rc?.inBounds && gridSpec && isThailandLandCell(rc.row, rc.col, gridSpec)
+      );
       const cellValues =
-        rc?.inBounds && activePackRef.current
+        inLand && activePackRef.current && rc
           ? sampleCellDetails(activePackRef.current, rc.row, rc.col)
           : undefined;
       setInspected({
@@ -545,8 +577,9 @@ export function LiveMapPage() {
       const { lng, lat } = e.lngLat;
       const rc = latLonToGridRC(lat, lng, gridSpec);
       if (!rc.inBounds || !activePackRef.current) return;
+      if (!isThailandLandCell(rc.row, rc.col, gridSpec)) return; // Outside Thailand land mask
       const cellValues = sampleCellDetails(activePackRef.current, rc.row, rc.col);
-      if (cellValues.ensemble_p50 == null) return; // Outside Thailand land mask
+      if (cellValues.ensemble_p50 == null) return;
       setInspected({
         kind: 'grid',
         lat,

@@ -1,24 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import maplibregl from 'maplibre-gl';
 import { ArrowRight } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useI18n } from '../contexts/I18nContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { resolveArtifactUrl } from '../services/r2Client';
 import type { RegionKey } from '../types/r2';
 import { getAqiBand, REGION_META } from '../utils/aqi';
+import { buildMercatorProjectionLUT } from '../utils/geo';
+import { drawMaskedOverlayToCanvas, refreshCanvasSource } from '../utils/gridRenderer';
 import { AqiBadge } from '../components/ui/AqiBadge';
 import { GistdaWinRateSection } from '../components/ui/GistdaWinRateSection';
 
 function OverviewMapPreview() {
-  const { manifest, stationsLatest } = useData();
+  const { manifest, gridSpec, stationsLatest } = useData();
   const { theme } = useTheme();
   const { t, formatBangkokTime } = useI18n();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [mapReady, setMapReady] = useState(false);
   const [previewBasemap, setPreviewBasemap] = useState<'osm' | 'satellite'>('osm');
+
+  const lut = useMemo(
+    () => (gridSpec ? buildMercatorProjectionLUT(gridSpec, 512) : null),
+    [gridSpec]
+  );
 
   useEffect(() => {
     const el = containerRef.current;
@@ -58,18 +66,31 @@ function OverviewMapPreview() {
       zoom: 4.7,
     });
 
+    let cancelled = false;
+
     map.on('load', () => {
+      if (cancelled) return;
       if (manifest) {
-        const [[swLat, swLon], [neLat, neLon]] = manifest.overlay_bounds_wgs84;
-        map.addSource('preview-overlay', {
-          type: 'image',
-          url: resolveArtifactUrl(manifest.paths.latest_overlay_png),
-          coordinates: [
+        const coords = lut?.coordinates ?? (() => {
+          const [[swLat, swLon], [neLat, neLon]] = manifest.overlay_bounds_wgs84;
+          return [
             [swLon, neLat],
             [neLon, neLat],
             [neLon, swLat],
             [swLon, swLat],
-          ],
+          ] as [[number, number], [number, number], [number, number], [number, number]];
+        })();
+        if (!overlayCanvasRef.current) {
+          const canvas = document.createElement('canvas');
+          canvas.width = lut?.outWidth ?? 512;
+          canvas.height = lut?.outHeight ?? 942;
+          overlayCanvasRef.current = canvas;
+        }
+        map.addSource('preview-overlay', {
+          type: 'canvas',
+          canvas: overlayCanvasRef.current,
+          animate: false,
+          coordinates: coords,
         });
         map.addLayer({
           id: 'preview-overlay-layer',
@@ -118,14 +139,35 @@ function OverviewMapPreview() {
         map.setPaintProperty('basemap-osm', 'raster-brightness-max', 0.68);
         map.setPaintProperty('basemap-osm', 'raster-saturation', -0.25);
       }
+      setMapReady(true);
     });
 
     mapRef.current = map;
     return () => {
+      cancelled = true;
       map.remove();
       mapRef.current = null;
+      setMapReady(false);
     };
   }, [manifest, stationsLatest]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const canvas = overlayCanvasRef.current;
+    if (!map || !mapReady || !manifest || !lut || !canvas) return;
+    let cancelled = false;
+    drawMaskedOverlayToCanvas(manifest.paths.latest_overlay_png, lut, canvas)
+      .then((drawn) => {
+        if (cancelled || !drawn) return;
+        refreshCanvasSource(map, 'preview-overlay', lut.coordinates);
+      })
+      .catch(() => {
+        // Ignore preview fetch errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mapReady, manifest, lut]);
 
   useEffect(() => {
     const map = mapRef.current;

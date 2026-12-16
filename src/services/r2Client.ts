@@ -46,7 +46,7 @@ async function maybeGunzip(buffer: ArrayBuffer): Promise<Uint8Array> {
   return bytes;
 }
 
-async function fetchBufferWithFallback(relPath: string): Promise<ArrayBuffer> {
+export async function fetchBufferWithFallback(relPath: string): Promise<ArrayBuffer> {
   const primary = resolveArtifactUrl(relPath);
   try {
     const res = await fetch(primary);

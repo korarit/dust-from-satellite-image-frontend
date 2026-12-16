@@ -1,5 +1,6 @@
 import proj4 from 'proj4';
 import type { GridSpec } from '../types/r2';
+import { getThailandLandMask, isThailandLandMaskApplicable } from './thailandLandMask';
 
 const UTM47N_PROJ = '+proj=utm +zone=47 +datum=WGS84 +units=m +no_defs';
 const WGS84_PROJ = 'EPSG:4326';
@@ -61,16 +62,41 @@ export interface MercatorProjectionLUT {
   outHeight: number;
   /** MapLibre image coordinates: [topLeft, topRight, bottomRight, bottomLeft] as [lon, lat] */
   coordinates: [[number, number], [number, number], [number, number], [number, number]];
-  /** Flat index into (height * width) raster, or -1 if out of bounds */
+  /** Flat index into (height * width) raster, or -1 if out of bounds / outside Thailand land */
   srcIndices: Int32Array;
+  /** Compacted output pixel indices (within [0, outWidth * outHeight)) inside Thailand land */
+  activeOutPixels: Uint32Array;
+  /** Compacted source raster indices matching activeOutPixels 1:1 */
+  activeSrcIndices: Uint32Array;
 }
+
+const lutCache = new Map<string, MercatorProjectionLUT>();
+
+// WGS84 -> UTM Zone 47N (EPSG:32647) scalar projection constants
+const MERCATOR_R = 6378137.0;
+const DEG2RAD = Math.PI / 180;
+const WGS84_A = 6378137.0;
+const WGS84_F = 1 / 298.257223563;
+const WGS84_E2 = 2 * WGS84_F - WGS84_F * WGS84_F;
+const WGS84_EP2 = WGS84_E2 / (1 - WGS84_E2);
+const UTM_K0 = 0.9996;
+const UTM47_LON0 = 99.0 * DEG2RAD;
+const E4 = WGS84_E2 * WGS84_E2;
+const E6 = E4 * WGS84_E2;
+const M0 = 1 - WGS84_E2 / 4 - (3 * E4) / 64 - (5 * E6) / 256;
+const M2 = (3 * WGS84_E2) / 8 + (3 * E4) / 32 + (45 * E6) / 1024;
+const M4 = (15 * E4) / 256 + (45 * E6) / 1024;
+const M6 = (35 * E6) / 3072;
 
 /**
  * Precomputes an exact Web Mercator (EPSG:3857) -> UTM47N (row, col) lookup table once per GridSpec,
- * mirroring `render_overlay_png_3857()` in `dust-predtion-inference/src/export/grid_outputs.py`.
- * Subsequent layer/channel/timeline renders take <10ms on CPU.
+ * cached across views and pre-compacted to Thailand terrestrial cells for sub-3ms frame renders.
  */
 export function buildMercatorProjectionLUT(spec: GridSpec, outWidth = 512): MercatorProjectionLUT {
+  const cacheKey = `${spec.width}x${spec.height}:${spec.origin_x}:${spec.origin_y_top}:${spec.dx}:${spec.dy}:${spec.crs ?? 'EPSG:32647'}:${outWidth}`;
+  const cached = lutCache.get(cacheKey);
+  if (cached) return cached;
+
   const { width: w, height: h, origin_x: ox, origin_y_top: oyTop, dx, dy } = spec;
   const cornersUx = [ox - dx * 0.5, ox + (w - 0.5) * dx, ox - dx * 0.5, ox + (w - 0.5) * dx];
   const cornersUy = [oyTop - dy * 0.5, oyTop - dy * 0.5, oyTop + (h - 0.5) * dy, oyTop + (h - 0.5) * dy];
@@ -94,19 +120,92 @@ export function buildMercatorProjectionLUT(spec: GridSpec, outWidth = 512): Merc
   const pxStep = (xMax - xMin) / outWidth;
   const pyStep = (yMax - yMin) / outHeight;
 
-  const srcIndices = new Int32Array(outWidth * outHeight);
+  const totalPixels = outWidth * outHeight;
+  const srcIndices = new Int32Array(totalPixels);
   srcIndices.fill(-1);
+  const tmpOut = new Uint32Array(totalPixels);
+  const tmpSrc = new Uint32Array(totalPixels);
+  let activeCount = 0;
 
-  for (let pyIdx = 0; pyIdx < outHeight; pyIdx++) {
-    const my = yMax - (pyIdx + 0.5) * pyStep;
-    const rowBase = pyIdx * outWidth;
+  const applyLandMask = isThailandLandMaskApplicable(spec);
+  const landMask = applyLandMask ? getThailandLandMask() : null;
+  const useFastScalarUtm47 = !spec.crs || spec.crs === 'EPSG:32647';
+
+  if (useFastScalarUtm47) {
+    const dLon = new Float64Array(outWidth);
     for (let pxIdx = 0; pxIdx < outWidth; pxIdx++) {
-      const mx = xMin + (pxIdx + 0.5) * pxStep;
-      const [ux, uy] = proj4(MERCATOR_PROJ, UTM47N_PROJ, [mx, my]);
-      const qCol = Math.round((ux - ox) / dx);
-      const qRow = Math.round((uy - oyTop) / dy);
-      if (qRow >= 0 && qRow < h && qCol >= 0 && qCol < w) {
-        srcIndices[rowBase + pxIdx] = qRow * w + qCol;
+      dLon[pxIdx] = (xMin + (pxIdx + 0.5) * pxStep) / MERCATOR_R - UTM47_LON0;
+    }
+
+    for (let pyIdx = 0; pyIdx < outHeight; pyIdx++) {
+      const my = yMax - (pyIdx + 0.5) * pyStep;
+      const phi = 2 * Math.atan(Math.exp(my / MERCATOR_R)) - Math.PI / 2;
+      const sinP = Math.sin(phi);
+      const cosP = Math.cos(phi);
+      const tanP = sinP / cosP;
+      const N = WGS84_A / Math.sqrt(1 - WGS84_E2 * sinP * sinP);
+      const T = tanP * tanP;
+      const C = WGS84_EP2 * cosP * cosP;
+      const M =
+        WGS84_A *
+        (M0 * phi - M2 * Math.sin(2 * phi) + M4 * Math.sin(4 * phi) - M6 * Math.sin(6 * phi));
+      const rowBase = pyIdx * outWidth;
+
+      for (let pxIdx = 0; pxIdx < outWidth; pxIdx++) {
+        const A = dLon[pxIdx] * cosP;
+        const A2 = A * A;
+        const A3 = A2 * A;
+        const A4 = A2 * A2;
+        const A5 = A4 * A;
+        const A6 = A4 * A2;
+        const ux =
+          500000.0 +
+          UTM_K0 *
+            N *
+            (A +
+              ((1 - T + C) * A3) / 6 +
+              ((5 - 18 * T + T * T + 72 * C - 58 * WGS84_EP2) * A5) / 120);
+        const uy =
+          UTM_K0 *
+          (M +
+            N *
+              tanP *
+              (A2 / 2 +
+                ((5 - T + 9 * C + 4 * C * C) * A4) / 24 +
+                ((61 - 58 * T + T * T + 600 * C - 330 * WGS84_EP2) * A6) / 720));
+        const qCol = Math.round((ux - ox) / dx);
+        const qRow = Math.round((uy - oyTop) / dy);
+        if (qRow >= 0 && qRow < h && qCol >= 0 && qCol < w) {
+          const idx = qRow * w + qCol;
+          if (!landMask || landMask[idx] === 1) {
+            const outIdx = rowBase + pxIdx;
+            srcIndices[outIdx] = idx;
+            tmpOut[activeCount] = outIdx;
+            tmpSrc[activeCount] = idx;
+            activeCount++;
+          }
+        }
+      }
+    }
+  } else {
+    for (let pyIdx = 0; pyIdx < outHeight; pyIdx++) {
+      const my = yMax - (pyIdx + 0.5) * pyStep;
+      const rowBase = pyIdx * outWidth;
+      for (let pxIdx = 0; pxIdx < outWidth; pxIdx++) {
+        const mx = xMin + (pxIdx + 0.5) * pxStep;
+        const [ux, uy] = proj4(MERCATOR_PROJ, UTM47N_PROJ, [mx, my]);
+        const qCol = Math.round((ux - ox) / dx);
+        const qRow = Math.round((uy - oyTop) / dy);
+        if (qRow >= 0 && qRow < h && qCol >= 0 && qCol < w) {
+          const idx = qRow * w + qCol;
+          if (!landMask || landMask[idx] === 1) {
+            const outIdx = rowBase + pxIdx;
+            srcIndices[outIdx] = idx;
+            tmpOut[activeCount] = outIdx;
+            tmpSrc[activeCount] = idx;
+            activeCount++;
+          }
+        }
       }
     }
   }
@@ -114,7 +213,7 @@ export function buildMercatorProjectionLUT(spec: GridSpec, outWidth = 512): Merc
   const [swLon, swLat] = proj4(MERCATOR_PROJ, WGS84_PROJ, [xMin, yMin]);
   const [neLon, neLat] = proj4(MERCATOR_PROJ, WGS84_PROJ, [xMax, yMax]);
 
-  return {
+  const result: MercatorProjectionLUT = {
     outWidth,
     outHeight,
     coordinates: [
@@ -124,7 +223,16 @@ export function buildMercatorProjectionLUT(spec: GridSpec, outWidth = 512): Merc
       [swLon, swLat],
     ],
     srcIndices,
+    activeOutPixels: tmpOut.slice(0, activeCount),
+    activeSrcIndices: tmpSrc.slice(0, activeCount),
   };
+
+  lutCache.set(cacheKey, result);
+  if (lutCache.size > 4) {
+    const oldest = lutCache.keys().next().value;
+    if (oldest) lutCache.delete(oldest);
+  }
+  return result;
 }
 
 export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
