@@ -25,8 +25,11 @@ export interface WinRateBucket {
   ties: number;
   total: number;
   winRatePct: number;
+  obsMean: number | null;
   aiMae: number | null;
   gistdaMae: number | null;
+  aiAccuracyPct: number | null;
+  gistdaAccuracyPct: number | null;
 }
 
 export interface NationalWinRateSummary {
@@ -127,18 +130,20 @@ interface MutableBucket {
   gistdaWins: number;
   ties: number;
   total: number;
+  sumObs: number;
   sumAiErr: number;
   sumGistdaErr: number;
 }
 
 function emptyBucket(): MutableBucket {
-  return { aiWins: 0, gistdaWins: 0, ties: 0, total: 0, sumAiErr: 0, sumGistdaErr: 0 };
+  return { aiWins: 0, gistdaWins: 0, ties: 0, total: 0, sumObs: 0, sumAiErr: 0, sumGistdaErr: 0 };
 }
 
 function recordPair(b: MutableBucket, obs: number, ai: number, gistda: number): void {
   const comp = compareStationAccuracy(obs, ai, gistda);
   if (comp.winner == null || comp.aiAbsErr == null || comp.gistdaAbsErr == null) return;
   b.total += 1;
+  b.sumObs += obs;
   b.sumAiErr += comp.aiAbsErr;
   b.sumGistdaErr += comp.gistdaAbsErr;
   if (comp.winner === 'ai') b.aiWins += 1;
@@ -146,15 +151,26 @@ function recordPair(b: MutableBucket, obs: number, ai: number, gistda: number): 
   else b.ties += 1;
 }
 
+function maeToAccuracyPct(mae: number | null, obsMean: number | null): number | null {
+  if (mae == null || obsMean == null || obsMean <= 0) return null;
+  return Math.max(0, (1 - mae / obsMean) * 100);
+}
+
 function finalizeBucket(b: MutableBucket): WinRateBucket {
+  const obsMean = b.total > 0 ? b.sumObs / b.total : null;
+  const aiMae = b.total > 0 ? b.sumAiErr / b.total : null;
+  const gistdaMae = b.total > 0 ? b.sumGistdaErr / b.total : null;
   return {
     aiWins: b.aiWins,
     gistdaWins: b.gistdaWins,
     ties: b.ties,
     total: b.total,
     winRatePct: b.total > 0 ? (b.aiWins / b.total) * 100 : 0,
-    aiMae: b.total > 0 ? b.sumAiErr / b.total : null,
-    gistdaMae: b.total > 0 ? b.sumGistdaErr / b.total : null,
+    obsMean,
+    aiMae,
+    gistdaMae,
+    aiAccuracyPct: maeToAccuracyPct(aiMae, obsMean),
+    gistdaAccuracyPct: maeToAccuracyPct(gistdaMae, obsMean),
   };
 }
 
